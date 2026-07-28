@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -87,6 +87,44 @@ export async function getUserByOpenId(openId: string) {
   const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
 
   return result.length > 0 ? result[0] : undefined;
+}
+
+export async function getBuyerProfile(userId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(buyerProfiles).where(eq(buyerProfiles.userId, userId)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function getSellerProfile(userId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(sellerProfiles).where(eq(sellerProfiles.userId, userId)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function createBuyerProfile(userId: number, data: Omit<InsertBuyerProfile, 'userId'>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(buyerProfiles).values({ ...data, userId });
+}
+
+export async function createSellerProfile(userId: number, data: Omit<InsertSellerProfile, 'userId'>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(sellerProfiles).values({ ...data, userId });
+}
+
+export async function updateBuyerProfile(userId: number, data: Partial<Omit<InsertBuyerProfile, 'userId'>>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(buyerProfiles).set(data).where(eq(buyerProfiles.userId, userId));
+}
+
+export async function updateSellerProfile(userId: number, data: Partial<Omit<InsertSellerProfile, 'userId'>>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(sellerProfiles).set(data).where(eq(sellerProfiles.userId, userId));
 }
 
 // TODO: add feature queries here as your schema grows.

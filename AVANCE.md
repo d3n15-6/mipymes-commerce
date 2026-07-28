@@ -14,3 +14,13 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 - [ ] Sistema de valoraciones y reseñas de productos y vendedores.
 - [ ] Wishlist / lista de favoritos para compradores.
 - [ ] Diseño responsivo mobile-first con navegación superior, megamenú de categorías y footer con enlaces e información relevante.
+
+## Configuración Inicial
+
+- [x] Integración con repositorio GitHub y archivos de seguimiento (AVANCE.md, todo.md).
+
+## Fase 1: Autenticación y Perfiles de Usuario
+
+- [x] Extender esquema de base de datos con tablas de perfiles de comprador y vendedor.
+- [x] Crear procedimientos tRPC para registro y gestión de perfiles diferenciados.
+- [x] Implementar página de registro con formularios separados para compradores y vendedores.
