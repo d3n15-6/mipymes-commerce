@@ -1,0 +1,196 @@
+import { useState } from "react";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Link } from "wouter";
+import { startLogin } from "@/const";
+import { ShoppingCart, Heart, Menu, X, Search } from "lucide-react";
+
+const categories = [
+  "Electrónica",
+  "Ropa y Moda",
+  "Alimentos",
+  "Hogar",
+  "Deportes",
+  "Belleza",
+  "Libros",
+  "Juguetes",
+];
+
+export default function Navbar() {
+  const { user, logout } = useAuth();
+  const [isOpen, setIsOpen] = useState(false);
+  const [showCategories, setShowCategories] = useState(false);
+
+  return (
+    <nav className="bg-white border-b border-slate-200 sticky top-0 z-50">
+      {/* Top bar */}
+      <div className="bg-slate-900 text-white py-2 px-4">
+        <div className="max-w-7xl mx-auto flex justify-between items-center text-sm">
+          <div>Envíos a todo Paraguay</div>
+          <div className="flex gap-4">
+            {user ? (
+              <>
+                <span>Hola, {user.name}</span>
+                <button onClick={() => logout()} className="hover:underline">
+                  Cerrar sesión
+                </button>
+              </>
+            ) : (
+              <button onClick={() => startLogin()} className="hover:underline">
+                Iniciar sesión
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Main navbar */}
+      <div className="max-w-7xl mx-auto px-4 py-4">
+        <div className="flex items-center justify-between gap-4">
+          {/* Logo */}
+          <Link href="/">
+            <a className="text-2xl font-bold text-slate-900 hover:text-slate-700">
+              MiPyMEs Market
+            </a>
+          </Link>
+
+          {/* Search bar - hidden on mobile */}
+          <div className="hidden md:flex flex-1 max-w-md mx-4">
+            <div className="relative w-full">
+              <Input
+                type="text"
+                placeholder="Buscar productos, negocios..."
+                className="w-full pl-4 pr-10"
+              />
+              <Search className="absolute right-3 top-3 text-slate-400 h-4 w-4" />
+            </div>
+          </div>
+
+          {/* Right icons */}
+          <div className="flex items-center gap-4">
+            <button className="p-2 hover:bg-slate-100 rounded-lg">
+              <Heart className="h-5 w-5 text-slate-600" />
+            </button>
+            <button className="p-2 hover:bg-slate-100 rounded-lg relative">
+              <ShoppingCart className="h-5 w-5 text-slate-600" />
+              <span className="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
+                0
+              </span>
+            </button>
+
+            {/* Mobile menu button */}
+            <button
+              onClick={() => setIsOpen(!isOpen)}
+              className="md:hidden p-2 hover:bg-slate-100 rounded-lg"
+            >
+              {isOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile search */}
+        <div className="md:hidden mt-4">
+          <div className="relative">
+            <Input
+              type="text"
+              placeholder="Buscar..."
+              className="w-full pl-4 pr-10"
+            />
+            <Search className="absolute right-3 top-3 text-slate-400 h-4 w-4" />
+          </div>
+        </div>
+      </div>
+
+      {/* Categories bar */}
+      <div className="border-t border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 py-3">
+          <div className="flex items-center gap-6 overflow-x-auto">
+            <div
+              className="relative group"
+              onMouseEnter={() => setShowCategories(true)}
+              onMouseLeave={() => setShowCategories(false)}
+            >
+              <button className="font-medium text-slate-700 hover:text-slate-900 whitespace-nowrap">
+                Categorías
+              </button>
+
+              {/* Megamenu */}
+              {showCategories && (
+                <div className="absolute left-0 top-full bg-white border border-slate-200 rounded-lg shadow-lg p-6 grid grid-cols-4 gap-4 w-96 mt-0">
+                  {categories.map((cat) => (
+                    <Link key={cat} href={`/catalog?category=${cat}`}>
+                      <a className="text-slate-700 hover:text-slate-900 hover:font-medium">
+                        {cat}
+                      </a>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <Link href="/sellers">
+              <a className="text-slate-700 hover:text-slate-900 whitespace-nowrap">
+                Directorio de Tiendas
+              </a>
+            </Link>
+
+            {user ? (
+              <>
+                <Link href="/profile">
+                  <a className="text-slate-700 hover:text-slate-900 whitespace-nowrap">
+                    Mi Perfil
+                  </a>
+                </Link>
+                {user.role === "seller" && (
+                  <Link href="/seller-dashboard">
+                    <a className="text-slate-700 hover:text-slate-900 whitespace-nowrap">
+                      Panel de Vendedor
+                    </a>
+                  </Link>
+                )}
+              </>
+            ) : (
+              <Link href="/register">
+                <a className="text-slate-700 hover:text-slate-900 whitespace-nowrap">
+                  Vender
+                </a>
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile menu */}
+      {isOpen && (
+        <div className="md:hidden border-t border-slate-200 bg-white">
+          <div className="px-4 py-4 space-y-3">
+            {categories.map((cat) => (
+              <Link key={cat} href={`/catalog?category=${cat}`}>
+                <a className="block text-slate-700 hover:text-slate-900 py-2">
+                  {cat}
+                </a>
+              </Link>
+            ))}
+            <Link href="/sellers">
+              <a className="block text-slate-700 hover:text-slate-900 py-2">
+                Directorio de Tiendas
+              </a>
+            </Link>
+            {!user && (
+              <Link href="/register">
+                <a className="block text-slate-700 hover:text-slate-900 py-2">
+                  Vender
+                </a>
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+    </nav>
+  );
+}

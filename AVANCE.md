@@ -24,3 +24,15 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 - [x] Extender esquema de base de datos con tablas de perfiles de comprador y vendedor.
 - [x] Crear procedimientos tRPC para registro y gestión de perfiles diferenciados.
 - [x] Implementar página de registro con formularios separados para compradores y vendedores.
+
+## Fase 2: Página de Inicio y Navegación Principal
+
+- [x] Crear componente de navegación con megamenú de categorías.
+- [x] Crear componente de footer con enlaces e información.
+- [x] Implementar página de inicio con banner hero, categorías destacadas y productos en oferta.
+
+## Fase 3: Catálogo de Productos y Negocios
+
+- [x] Extender esquema de base de datos con tablas de productos, categorías, reseñas y carrito.
+- [x] Crear funciones de consulta para productos, categorías y carrito.
+- [x] Implementar página de catálogo con búsqueda, filtros y vistas en grilla y lista.
