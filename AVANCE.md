@@ -36,3 +36,27 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 - [x] Extender esquema de base de datos con tablas de productos, categorías, reseñas y carrito.
 - [x] Crear funciones de consulta para productos, categorías y carrito.
 - [x] Implementar página de catálogo con búsqueda, filtros y vistas en grilla y lista.
+
+## Fase 4: Ficha de Producto y Negocio
+
+- [x] Crear página de detalle de producto con galería de imágenes.
+- [x] Implementar descripción completa, datos del vendedor y ubicación.
+- [x] Agregar botón de contacto y sistema de reseñas.
+
+## Fase 5: Directorio de Tiendas MiPyME
+
+- [x] Crear página de directorio de tiendas con búsqueda y filtros.
+- [x] Implementar perfiles de empresa con información de contacto.
+- [x] Agregar calificaciones y cantidad de productos por tienda.
+
+## Fase 6: Panel de Vendedor
+
+- [x] Crear panel de vendedor con estadísticas de tienda.
+- [x] Implementar funcionalidad para publicar y gestionar productos.
+- [x] Agregar configuración de tienda y visualización de órdenes.
+
+## Fase 7: Carrito de Compras
+
+- [x] Implementar página de carrito con gestión de cantidades.
+- [x] Agregar sistema de códigos de descuento.
+- [x] Crear flujo de checkout básico con resumen de orden.

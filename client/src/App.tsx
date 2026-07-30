@@ -3,6 +3,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
 import Register from "@/pages/Register";
 import Catalog from "@/pages/Catalog";
+import ProductDetail from "@/pages/ProductDetail";
+import SellerDirectory from "@/pages/SellerDirectory";
+import SellerDashboard from "@/pages/SellerDashboard";
+import Cart from "@/pages/Cart";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
@@ -15,6 +19,10 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/register" component={Register} />
       <Route path="/catalog" component={Catalog} />
+      <Route path="/product/:id" component={ProductDetail} />
+      <Route path="/sellers" component={SellerDirectory} />
+      <Route path="/seller-dashboard" component={SellerDashboard} />
+      <Route path="/cart" component={Cart} />
       <Route path="/404" component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />
