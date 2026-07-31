@@ -68,3 +68,11 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 - [x] Crear página de wishlist con vistas en grilla y lista.
 - [x] Agregar funcionalidad para agregar/remover favoritos.
 - [x] Actualizar navegación con enlaces a reseñas y wishlist.
+
+## Fase 9: Pulido de Diseño, Responsividad y Experiencia
+
+- [x] Mejorar tipografía global con fuentes elegantes.
+- [x] Agregar estilos de sombras y transiciones suaves.
+- [x] Implementar componentes de gradientes y efectos hover.
+- [x] Optimizar responsividad en móviles, tablets y desktop.
+- [x] Verificar accesibilidad y estados de foco.
