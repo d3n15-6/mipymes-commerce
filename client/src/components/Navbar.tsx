@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "wouter";
 import { startLogin } from "@/const";
-import { ShoppingCart, Heart, Menu, X, Search } from "lucide-react";
+import { ShoppingCart, Heart, Menu, X, Search, Star } from "lucide-react";
 
 const categories = [
   "Electrónica",
@@ -69,15 +69,28 @@ export default function Navbar() {
 
           {/* Right icons */}
           <div className="flex items-center gap-4">
-            <button className="p-2 hover:bg-slate-100 rounded-lg">
-              <Heart className="h-5 w-5 text-slate-600" />
-            </button>
-            <button className="p-2 hover:bg-slate-100 rounded-lg relative">
-              <ShoppingCart className="h-5 w-5 text-slate-600" />
-              <span className="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
-                0
-              </span>
-            </button>
+            <Link href="/reviews">
+              <a className="hidden md:flex items-center gap-1 p-2 hover:bg-slate-100 rounded-lg text-slate-600 hover:text-slate-900">
+                <Star className="h-5 w-5" />
+                <span className="text-sm">Reseñas</span>
+              </a>
+            </Link>
+            <Link href="/wishlist">
+              <a className="p-2 hover:bg-slate-100 rounded-lg relative">
+                <Heart className="h-5 w-5 text-slate-600" />
+                <span className="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
+                  3
+                </span>
+              </a>
+            </Link>
+            <Link href="/cart">
+              <a className="p-2 hover:bg-slate-100 rounded-lg relative">
+                <ShoppingCart className="h-5 w-5 text-slate-600" />
+                <span className="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
+                  1
+                </span>
+              </a>
+            </Link>
 
             {/* Mobile menu button */}
             <button
@@ -179,6 +192,16 @@ export default function Navbar() {
             <Link href="/sellers">
               <a className="block text-slate-700 hover:text-slate-900 py-2">
                 Directorio de Tiendas
+              </a>
+            </Link>
+            <Link href="/reviews">
+              <a className="block text-slate-700 hover:text-slate-900 py-2">
+                Reseñas
+              </a>
+            </Link>
+            <Link href="/wishlist">
+              <a className="block text-slate-700 hover:text-slate-900 py-2">
+                Mis Favoritos
               </a>
             </Link>
             {!user && (

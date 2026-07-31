@@ -60,3 +60,11 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 - [x] Implementar página de carrito con gestión de cantidades.
 - [x] Agregar sistema de códigos de descuento.
 - [x] Crear flujo de checkout básico con resumen de orden.
+
+## Fase 8: Sistema de Valoraciones, Reseñas y Wishlist
+
+- [x] Crear página de reseñas y valoraciones de productos.
+- [x] Implementar sistema de calificaciones por estrellas.
+- [x] Crear página de wishlist con vistas en grilla y lista.
+- [x] Agregar funcionalidad para agregar/remover favoritos.
+- [x] Actualizar navegación con enlaces a reseñas y wishlist.

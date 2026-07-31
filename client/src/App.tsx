@@ -7,6 +7,8 @@ import ProductDetail from "@/pages/ProductDetail";
 import SellerDirectory from "@/pages/SellerDirectory";
 import SellerDashboard from "@/pages/SellerDashboard";
 import Cart from "@/pages/Cart";
+import Reviews from "@/pages/Reviews";
+import Wishlist from "@/pages/Wishlist";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
@@ -23,6 +25,8 @@ function Router() {
       <Route path="/sellers" component={SellerDirectory} />
       <Route path="/seller-dashboard" component={SellerDashboard} />
       <Route path="/cart" component={Cart} />
+      <Route path="/reviews" component={Reviews} />
+      <Route path="/wishlist" component={Wishlist} />
       <Route path="/404" component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />
