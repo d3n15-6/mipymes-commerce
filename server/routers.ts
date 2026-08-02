@@ -3,7 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { getBuyerProfile, getSellerProfile, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile } from "./db";
+import { getBuyerProfile, getSellerProfile, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist } from "./db";
 
 export const appRouter = router({
   system: systemRouter,
@@ -80,6 +80,90 @@ export const appRouter = router({
       }))
       .mutation(async ({ ctx, input }) => {
         await updateSellerProfile(ctx.user.id, input);
+        return { success: true };
+      }),
+  }),
+  products: router({
+    getCategories: publicProcedure.query(async () => {
+      return await getCategories();
+    }),
+    getByCategory: publicProcedure
+      .input(z.object({ categoryId: z.number() }))
+      .query(async ({ input }) => {
+        return await getProductsByCategory(input.categoryId);
+      }),
+    getBySeller: publicProcedure
+      .input(z.object({ sellerId: z.number() }))
+      .query(async ({ input }) => {
+        return await getProductsBySeller(input.sellerId);
+      }),
+    getById: publicProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        return await getProductById(input.id);
+      }),
+    create: protectedProcedure
+      .input(z.object({
+        name: z.string(),
+        description: z.string().optional(),
+        price: z.number(),
+        categoryId: z.number(),
+        imageUrl: z.string().optional(),
+        stock: z.number().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== 'seller') throw new Error("Only sellers can create products");
+        const sellerProfile = await getSellerProfile(ctx.user.id);
+        if (!sellerProfile) throw new Error("Seller profile not found");
+        await createProduct({
+          ...input,
+          sellerId: ctx.user.id,
+          isActive: 1,
+        });
+        return { success: true };
+      }),
+    update: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        name: z.string().optional(),
+        description: z.string().optional(),
+        price: z.number().optional(),
+        imageUrl: z.string().optional(),
+        stock: z.number().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const product = await getProductById(input.id);
+        if (!product) throw new Error("Product not found");
+        if (product.sellerId !== ctx.user.id) throw new Error("Unauthorized");
+        await updateProduct(input.id, input);
+        return { success: true };
+      }),
+  }),
+  cart: router({
+    getItems: protectedProcedure.query(async ({ ctx }) => {
+      return await getCartItems(ctx.user.id);
+    }),
+    addItem: protectedProcedure
+      .input(z.object({ productId: z.number(), quantity: z.number().default(1) }))
+      .mutation(async ({ ctx, input }) => {
+        await addToCart(ctx.user.id, input.productId, input.quantity);
+        return { success: true };
+      }),
+    updateItem: protectedProcedure
+      .input(z.object({ cartItemId: z.number(), quantity: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        await updateCartItem(input.cartItemId, input.quantity);
+        return { success: true };
+      }),
+  }),
+  wishlist: router({
+    getItems: protectedProcedure.query(async ({ ctx }) => {
+      return await getWishlistItems(ctx.user.id);
+    }),
+    addItem: protectedProcedure
+      .input(z.object({ productId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        await addToWishlist(ctx.user.id, input.productId);
         return { success: true };
       }),
   }),

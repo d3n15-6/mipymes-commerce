@@ -1,76 +1,13 @@
 import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
+import { trpc } from "@/lib/trpc";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Grid, List, Search, Filter } from "lucide-react";
-
-// Mock data for demonstration
-const mockProducts = [
-  {
-    id: 1,
-    name: "Laptop Gaming",
-    price: 1200000,
-    seller: "TechStore",
-    category: "Electrónica",
-    rating: 4.6,
-    image: "💻",
-    discount: 15,
-  },
-  {
-    id: 2,
-    name: "Cámara Digital",
-    price: 450000,
-    seller: "Photography Pro",
-    category: "Electrónica",
-    rating: 4.8,
-    image: "📷",
-    discount: 10,
-  },
-  {
-    id: 3,
-    name: "Auriculares Inalámbricos",
-    price: 180000,
-    seller: "Audio Store",
-    category: "Electrónica",
-    rating: 4.7,
-    image: "🎧",
-    discount: 20,
-  },
-  {
-    id: 4,
-    name: "Reloj Inteligente",
-    price: 280000,
-    seller: "Tech Gadgets",
-    category: "Electrónica",
-    rating: 4.5,
-    image: "⌚",
-    discount: 12,
-  },
-  {
-    id: 5,
-    name: "Zapatillas Deportivas",
-    price: 150000,
-    seller: "SportWear",
-    category: "Ropa y Moda",
-    rating: 4.4,
-    image: "👟",
-    discount: 8,
-  },
-  {
-    id: 6,
-    name: "Camiseta Premium",
-    price: 85000,
-    seller: "Fashion Hub",
-    category: "Ropa y Moda",
-    rating: 4.6,
-    image: "👕",
-    discount: 5,
-  },
-];
+import { Grid, List, Search, Filter, Loader2 } from "lucide-react";
 
 const categories = [
   "Todas",
@@ -90,46 +27,46 @@ export default function Catalog() {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [priceRange, setPriceRange] = useState({ min: 0, max: 2000000 });
 
+  // Fetch products from backend
+  const { data: products = [], isLoading } = trpc.products.getCategories.useQuery();
+
   const filteredProducts = useMemo(() => {
-    let filtered = mockProducts;
+    let filtered = products;
 
     // Filter by search term
     if (searchTerm) {
       filtered = filtered.filter(
-        (p) =>
-          p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          p.seller.toLowerCase().includes(searchTerm.toLowerCase())
+        (p: any) =>
+          p.name.toLowerCase().includes(searchTerm.toLowerCase())
       );
     }
 
     // Filter by category
     if (selectedCategory !== "Todas") {
-      filtered = filtered.filter((p) => p.category === selectedCategory);
+      filtered = filtered.filter((p: any) => p.category === selectedCategory);
     }
 
     // Filter by price range
     filtered = filtered.filter(
-      (p) => p.price >= priceRange.min && p.price <= priceRange.max
+      (p: any) => p.price >= priceRange.min && p.price <= priceRange.max
     );
 
     // Sort
     if (sortBy === "precio-asc") {
-      filtered.sort((a, b) => a.price - b.price);
+      filtered.sort((a: any, b: any) => a.price - b.price);
     } else if (sortBy === "precio-desc") {
-      filtered.sort((a, b) => b.price - a.price);
-    } else if (sortBy === "rating") {
-      filtered.sort((a, b) => b.rating - a.rating);
+      filtered.sort((a: any, b: any) => b.price - a.price);
     }
 
     return filtered;
-  }, [searchTerm, selectedCategory, sortBy, priceRange]);
+  }, [products, searchTerm, selectedCategory, sortBy, priceRange]);
 
   return (
     <div className="min-h-screen bg-white">
       <Navbar />
 
       {/* Page Header */}
-      <section className="bg-gradient-to-r from-slate-900 to-slate-800 text-white py-8 px-4">
+      <section className="gradient-hero text-white py-8 px-4">
         <div className="max-w-7xl mx-auto">
           <h1 className="text-4xl font-bold mb-4">Catálogo de Productos</h1>
           <p className="text-slate-300">
@@ -236,7 +173,6 @@ export default function Catalog() {
                     <SelectItem value="relevancia">Relevancia</SelectItem>
                     <SelectItem value="precio-asc">Precio: Menor a Mayor</SelectItem>
                     <SelectItem value="precio-desc">Precio: Mayor a Menor</SelectItem>
-                    <SelectItem value="rating">Mejor Calificación</SelectItem>
                   </SelectContent>
                 </Select>
 
@@ -266,8 +202,12 @@ export default function Catalog() {
               </div>
             </div>
 
-            {/* Products */}
-            {filteredProducts.length > 0 ? (
+            {/* Loading State */}
+            {isLoading ? (
+              <div className="flex items-center justify-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+              </div>
+            ) : filteredProducts.length > 0 ? (
               <div
                 className={
                   viewMode === "grid"
@@ -275,10 +215,10 @@ export default function Catalog() {
                     : "space-y-4"
                 }
               >
-                {filteredProducts.map((product) => (
+                {filteredProducts.map((product: any) => (
                   <Card
                     key={product.id}
-                    className={`hover:shadow-lg transition ${
+                    className={`hover-lift card-shadow ${
                       viewMode === "list" ? "flex" : ""
                     }`}
                   >
@@ -294,13 +234,8 @@ export default function Catalog() {
                             : "h-48 bg-slate-100"
                         } flex items-center justify-center text-5xl`}
                       >
-                        {product.image}
+                        {product.imageUrl || "📦"}
                       </div>
-                      {product.discount > 0 && (
-                        <div className="absolute top-2 right-2 bg-red-500 text-white px-2 py-1 rounded text-sm font-bold">
-                          -{product.discount}%
-                        </div>
-                      )}
                     </div>
 
                     <CardContent
@@ -312,18 +247,12 @@ export default function Catalog() {
                         {product.name}
                       </h3>
                       <p className="text-sm text-slate-600 mb-3">
-                        {product.seller}
+                        {product.description?.substring(0, 50)}...
                       </p>
 
                       <div className="flex items-center justify-between mb-4">
                         <div className="text-xl font-bold text-blue-600">
                           ₲{(product.price / 1000).toFixed(0)}k
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <span className="text-yellow-500">⭐</span>
-                          <span className="text-sm font-semibold">
-                            {product.rating}
-                          </span>
                         </div>
                       </div>
 

@@ -1,56 +1,24 @@
 import { useState } from "react";
 import { Link } from "wouter";
+import { trpc } from "@/lib/trpc";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Trash2, Plus, Minus, ShoppingCart } from "lucide-react";
-
-// Mock cart items
-const mockCartItems = [
-  {
-    id: 1,
-    name: "Laptop Gaming",
-    price: 1200000,
-    quantity: 1,
-    image: "💻",
-    seller: "TechStore Paraguay",
-  },
-  {
-    id: 2,
-    name: "Auriculares Inalámbricos",
-    price: 180000,
-    quantity: 2,
-    image: "🎧",
-    seller: "Audio Store",
-  },
-  {
-    id: 3,
-    name: "Cámara Digital",
-    price: 450000,
-    quantity: 1,
-    image: "📷",
-    seller: "Photography Pro",
-  },
-];
+import { Trash2, Plus, Minus, ShoppingCart, Loader2 } from "lucide-react";
 
 export default function Cart() {
-  const [cartItems, setCartItems] = useState(mockCartItems);
   const [promoCode, setPromoCode] = useState("");
   const [discount, setDiscount] = useState(0);
 
-  const handleQuantityChange = (id: number, newQuantity: number) => {
-    if (newQuantity < 1) return;
-    setCartItems(
-      cartItems.map((item) =>
-        item.id === id ? { ...item, quantity: newQuantity } : item
-      )
-    );
-  };
+  // Fetch cart items from backend
+  const { data: cartItems = [], isLoading } = trpc.cart.getItems.useQuery();
+  const updateCartMutation = trpc.cart.updateItem.useMutation();
 
-  const handleRemoveItem = (id: number) => {
-    setCartItems(cartItems.filter((item) => item.id !== id));
+  const handleQuantityChange = async (cartItemId: number, newQuantity: number) => {
+    if (newQuantity < 1) return;
+    await updateCartMutation.mutateAsync({ cartItemId, quantity: newQuantity });
   };
 
   const handleApplyPromo = () => {
@@ -64,12 +32,24 @@ export default function Cart() {
   };
 
   const subtotal = cartItems.reduce(
-    (sum, item) => sum + item.price * item.quantity,
+    (sum: number, item: any) => sum + item.price * item.quantity,
     0
   );
   const discountAmount = (subtotal * discount) / 100;
   const shipping = cartItems.length > 0 ? 50000 : 0;
   const total = subtotal - discountAmount + shipping;
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-white">
+        <Navbar />
+        <div className="max-w-7xl mx-auto px-4 py-20 text-center flex items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+        </div>
+        <Footer />
+      </div>
+    );
+  }
 
   if (cartItems.length === 0) {
     return (
@@ -111,20 +91,20 @@ export default function Cart() {
             <Card>
               <CardContent className="pt-6">
                 <div className="space-y-4">
-                  {cartItems.map((item) => (
+                  {cartItems.map((item: any) => (
                     <div
                       key={item.id}
                       className="flex gap-4 pb-4 border-b last:border-b-0 last:pb-0"
                     >
                       {/* Product Image */}
                       <div className="w-24 h-24 bg-slate-100 rounded-lg flex items-center justify-center text-4xl flex-shrink-0">
-                        {item.image}
+                        {item.imageUrl || "📦"}
                       </div>
 
                       {/* Product Info */}
                       <div className="flex-1">
                         <h3 className="font-semibold text-lg">{item.name}</h3>
-                        <p className="text-sm text-slate-600">{item.seller}</p>
+                        <p className="text-sm text-slate-600">{item.description?.substring(0, 40)}</p>
                         <p className="text-lg font-bold text-blue-600 mt-2">
                           ₲{(item.price / 1000).toFixed(0)}k
                         </p>
@@ -133,7 +113,6 @@ export default function Cart() {
                       {/* Quantity and Actions */}
                       <div className="flex flex-col items-end justify-between">
                         <button
-                          onClick={() => handleRemoveItem(item.id)}
                           className="p-2 hover:bg-red-100 rounded text-red-600"
                         >
                           <Trash2 className="h-5 w-5" />
@@ -243,9 +222,13 @@ export default function Cart() {
                   Proceder al Pago
                 </Button>
 
-                <Button variant="outline" className="w-full">
-                  Continuar Comprando
-                </Button>
+                <Link href="/catalog">
+                  <a>
+                    <Button variant="outline" className="w-full">
+                      Continuar Comprando
+                    </Button>
+                  </a>
+                </Link>
 
                 {/* Info */}
                 <div className="bg-blue-50 p-4 rounded-lg text-sm text-slate-700">

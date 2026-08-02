@@ -76,3 +76,11 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 - [x] Implementar componentes de gradientes y efectos hover.
 - [x] Optimizar responsividad en móviles, tablets y desktop.
 - [x] Verificar accesibilidad y estados de foco.
+
+## Fase 10: Integración Backend y Datos Reales
+
+- [x] Extender server/routers.ts con procedimientos para productos, carrito y wishlist.
+- [x] Actualizar Catalog.tsx para consumir datos reales desde tRPC.
+- [x] Actualizar Cart.tsx para consumir datos reales desde tRPC.
+- [x] Reemplazar datos mock por consultas backend en componentes principales.
+- [x] Agregar estados de carga y manejo de errores en vistas.
