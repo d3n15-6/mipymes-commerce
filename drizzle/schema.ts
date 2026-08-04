@@ -162,3 +162,57 @@ export const cartItems = mysqlTable("cartItems", {
 
 export type CartItem = typeof cartItems.$inferSelect;
 export type InsertCartItem = typeof cartItems.$inferInsert;
+
+/**
+ * Payment gateway configuration for sellers (PagoPar, Stripe, etc.)
+ */
+export const paymentGatewayConfigs = mysqlTable("paymentGatewayConfigs", {
+  id: int("id").autoincrement().primaryKey(),
+  sellerId: int("sellerId").notNull().unique(),
+  gateway: varchar("gateway", { length: 50 }).notNull(),
+  publicKey: text("publicKey").notNull(),
+  privateKey: text("privateKey").notNull(),
+  isActive: int("isActive").default(1),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type PaymentGatewayConfig = typeof paymentGatewayConfigs.$inferSelect;
+export type InsertPaymentGatewayConfig = typeof paymentGatewayConfigs.$inferInsert;
+
+/**
+ * Orders table to track purchases.
+ */
+export const orders = mysqlTable("orders", {
+  id: int("id").autoincrement().primaryKey(),
+  buyerId: int("buyerId").notNull(),
+  sellerId: int("sellerId").notNull(),
+  totalAmount: int("totalAmount").notNull(),
+  status: varchar("status", { length: 50 }).default("pending"),
+  paymentGateway: varchar("paymentGateway", { length: 50 }),
+  paymentId: varchar("paymentId", { length: 255 }),
+  pagoparTransactionHash: varchar("pagoparTransactionHash", { length: 255 }),
+  discount: int("discount").default(0),
+  shipping: int("shipping").default(0),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Order = typeof orders.$inferSelect;
+export type InsertOrder = typeof orders.$inferInsert;
+
+/**
+ * Order items table to track individual products in an order.
+ */
+export const orderItems = mysqlTable("orderItems", {
+  id: int("id").autoincrement().primaryKey(),
+  orderId: int("orderId").notNull(),
+  productId: int("productId").notNull(),
+  quantity: int("quantity").notNull(),
+  priceAtPurchase: int("priceAtPurchase").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type OrderItem = typeof orderItems.$inferSelect;
+export type InsertOrderItem = typeof orderItems.$inferInsert;
