@@ -84,3 +84,25 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 - [x] Actualizar Cart.tsx para consumir datos reales desde tRPC.
 - [x] Reemplazar datos mock por consultas backend en componentes principales.
 - [x] Agregar estados de carga y manejo de errores en vistas.
+
+## Fase 11: Integración de Pagos con PagoPar
+
+- [x] Extender esquema de base de datos con tablas de configuración de pagos y órdenes.
+- [x] Crear funciones de consulta para gestión de configuración de pagos y órdenes.
+- [x] Implementar procedimientos tRPC para pagos y órdenes (getConfig, saveConfig, create, updateStatus).
+- [x] Crear página de configuración de pagos para vendedores (PaymentSettings.tsx).
+- [x] Crear página de checkout mejorada con validación de formulario (Checkout.tsx).
+- [x] Crear página de historial de órdenes para compradores (OrderHistory.tsx).
+- [x] Mejorar validación de checkout con estado de formulario y mensajes de error.
+- [x] Actualizar navegación con enlaces a órdenes y configuración de pagos.
+- [x] Actualizar App.tsx con rutas de pagos, checkout e historial de órdenes.
+
+## Próximas Mejoras (Opcional)
+
+- [ ] Implementar integración real con API de PagoPar para generación de tokens y transacciones.
+- [ ] Crear webhook de confirmación de pago y página de confirmación exitosa/cancelada.
+- [ ] Implementar persistencia de items de orden y limpieza de carrito tras checkout.
+- [ ] Agregar integración con Stripe como segunda opción de pago.
+- [ ] Implementar notificaciones por correo para confirmación de órdenes.
+- [ ] Crear sistema de mensajería entre compradores y vendedores.
+- [ ] Implementar panel de análisis para vendedores con estadísticas de ventas.

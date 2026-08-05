@@ -10,8 +10,8 @@
 - [x] Sistema de valoraciones y reseñas de productos y vendedores.
 - [x] Wishlist / lista de favoritos para compradores.
 - [x] Diseño responsivo mobile-first con navegación superior, megamenú de categorías y footer con enlaces e información relevante.
-- [ ] Integración de pasarelas de pago (Stripe/MercadoPago) para completar flujo de compra.
-- [ ] Crear página de checkout con validación de datos.
-- [ ] Implementar procesamiento de pagos y confirmación de orden.
-- [ ] Crear página de confirmación de pago exitoso.
-- [ ] Implementar historial de órdenes para compradores.
+- [x] Integración de pasarelas de pago (PagoPar) para completar flujo de compra.
+- [x] Crear página de configuración de pagos para vendedores.
+- [x] Crear página de checkout con validación de datos.
+- [x] Implementar procedimientos tRPC para órdenes y pagos.
+- [x] Implementar historial de órdenes para compradores.

@@ -1,6 +1,6 @@
 import { eq, and } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, cartItems, InsertCartItem } from "../drizzle/schema";
+import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -206,3 +206,69 @@ export async function addToWishlist(buyerId: number, productId: number) {
 }
 
 // TODO: add feature queries here as your schema grows.
+
+// Payment Gateway Configuration queries
+export async function getPaymentConfig(sellerId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(paymentGatewayConfigs).where(eq(paymentGatewayConfigs.sellerId, sellerId)).limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function createPaymentConfig(sellerId: number, config: Omit<InsertPaymentGatewayConfig, 'sellerId'>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(paymentGatewayConfigs).values({ ...config, sellerId } as InsertPaymentGatewayConfig);
+}
+
+export async function updatePaymentConfig(sellerId: number, config: Partial<Omit<InsertPaymentGatewayConfig, 'sellerId'>>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(paymentGatewayConfigs).set(config as any).where(eq(paymentGatewayConfigs.sellerId, sellerId));
+}
+
+// Orders queries
+export async function createOrder(order: InsertOrder) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(orders).values(order);
+  return result;
+}
+
+export async function getOrderById(orderId: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function getOrdersByBuyer(buyerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select().from(orders).where(eq(orders.buyerId, buyerId));
+}
+
+export async function getOrdersBySeller(sellerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select().from(orders).where(eq(orders.sellerId, sellerId));
+}
+
+export async function updateOrderStatus(orderId: number, status: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(orders).set({ status }).where(eq(orders.id, orderId));
+}
+
+// Order Items queries
+export async function createOrderItem(item: InsertOrderItem) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(orderItems).values(item);
+}
+
+export async function getOrderItems(orderId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
+}

@@ -3,7 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { getBuyerProfile, getSellerProfile, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist } from "./db";
+import { getBuyerProfile, getSellerProfile, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, createOrder, getOrderById, getOrdersByBuyer, getOrdersBySeller, updateOrderStatus, createOrderItem, getOrderItems } from "./db";
 
 export const appRouter = router({
   system: systemRouter,
@@ -164,6 +164,77 @@ export const appRouter = router({
       .input(z.object({ productId: z.number() }))
       .mutation(async ({ ctx, input }) => {
         await addToWishlist(ctx.user.id, input.productId);
+        return { success: true };
+      }),
+  }),
+  payments: router({
+    getConfig: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== 'seller') throw new Error("Only sellers can access payment config");
+      return await getPaymentConfig(ctx.user.id);
+    }),
+    saveConfig: protectedProcedure
+      .input(z.object({
+        gateway: z.string(),
+        publicKey: z.string(),
+        privateKey: z.string(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== 'seller') throw new Error("Only sellers can save payment config");
+        const existingConfig = await getPaymentConfig(ctx.user.id);
+        if (existingConfig) {
+          await updatePaymentConfig(ctx.user.id, input);
+        } else {
+          await createPaymentConfig(ctx.user.id, input);
+        }
+        return { success: true };
+      }),
+  }),
+  orders: router({
+    getByBuyer: protectedProcedure.query(async ({ ctx }) => {
+      return await getOrdersByBuyer(ctx.user.id);
+    }),
+    getBySeller: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== 'seller') throw new Error("Only sellers can view their orders");
+      return await getOrdersBySeller(ctx.user.id);
+    }),
+    getById: protectedProcedure
+      .input(z.object({ orderId: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const order = await getOrderById(input.orderId);
+        if (!order) throw new Error("Order not found");
+        if (order.buyerId !== ctx.user.id && order.sellerId !== ctx.user.id) {
+          throw new Error("Unauthorized");
+        }
+        return order;
+      }),
+    create: protectedProcedure
+      .input(z.object({
+        sellerId: z.number(),
+        totalAmount: z.number(),
+        discount: z.number().optional(),
+        shipping: z.number().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const order = await createOrder({
+          buyerId: ctx.user.id,
+          sellerId: input.sellerId,
+          totalAmount: input.totalAmount,
+          discount: input.discount || 0,
+          shipping: input.shipping || 0,
+          status: 'pending',
+        });
+        return { success: true, orderId: (order as any).insertId };
+      }),
+    updateStatus: protectedProcedure
+      .input(z.object({
+        orderId: z.number(),
+        status: z.enum(['pending', 'completed', 'cancelled', 'refunded']),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const order = await getOrderById(input.orderId);
+        if (!order) throw new Error("Order not found");
+        if (order.sellerId !== ctx.user.id) throw new Error("Unauthorized");
+        await updateOrderStatus(input.orderId, input.status);
         return { success: true };
       }),
   }),

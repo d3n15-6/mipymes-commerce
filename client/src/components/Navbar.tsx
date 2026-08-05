@@ -159,12 +159,24 @@ export default function Navbar() {
                     Mi Perfil
                   </a>
                 </Link>
+                <Link href="/orders">
+                  <a className="text-slate-700 hover:text-slate-900 whitespace-nowrap">
+                    Mis Órdenes
+                  </a>
+                </Link>
                 {user.role === "seller" && (
-                  <Link href="/seller-dashboard">
-                    <a className="text-slate-700 hover:text-slate-900 whitespace-nowrap">
-                      Panel de Vendedor
-                    </a>
-                  </Link>
+                  <>
+                    <Link href="/seller-dashboard">
+                      <a className="text-slate-700 hover:text-slate-900 whitespace-nowrap">
+                        Panel de Vendedor
+                      </a>
+                    </Link>
+                    <Link href="/payment-settings">
+                      <a className="text-slate-700 hover:text-slate-900 whitespace-nowrap">
+                        Configurar Pagos
+                      </a>
+                    </Link>
+                  </>
                 )}
               </>
             ) : (
@@ -204,6 +216,22 @@ export default function Navbar() {
                 Mis Favoritos
               </a>
             </Link>
+            {user && (
+              <>
+                <Link href="/orders">
+                  <a className="block text-slate-700 hover:text-slate-900 py-2">
+                    Mis Órdenes
+                  </a>
+                </Link>
+                {user.role === "seller" && (
+                  <Link href="/payment-settings">
+                    <a className="block text-slate-700 hover:text-slate-900 py-2">
+                      Configurar Pagos
+                    </a>
+                  </Link>
+                )}
+              </>
+            )}
             {!user && (
               <Link href="/register">
                 <a className="block text-slate-700 hover:text-slate-900 py-2">
