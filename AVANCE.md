@@ -18,6 +18,7 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 ## Configuración Inicial
 
 - [x] Integración con repositorio GitHub y archivos de seguimiento (AVANCE.md, todo.md).
+- [x] Fase 12 sincronizada con `https://github.com/d3n15-6/mipymes-commerce`.
 
 ## Fase 1: Autenticación y Perfiles de Usuario
 

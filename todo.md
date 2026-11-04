@@ -21,4 +21,4 @@
 - [x] Verificar en navegador los enlaces y estados principales del Navbar: inicio, catálogo, directorio y registro.
 - [x] Añadir el enlace visible `Catálogo` al Navbar para que la navegación principal sea explícita.
 - [x] Verificar mediante clicks reales del Navbar el logo/inicio, Catálogo, Directorio, Iniciar sesión y Vender.
-- [ ] Guardar checkpoint y sincronizar los cambios de esta fase con GitHub.
+- [x] Guardar checkpoint y sincronizar los cambios de esta fase con GitHub.
