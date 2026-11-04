@@ -3,7 +3,6 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "wouter";
-import { startLogin } from "@/const";
 import { ShoppingCart, Heart, Menu, X, Search, Star } from "lucide-react";
 
 const categories = [
@@ -37,9 +36,9 @@ export default function Navbar() {
                 </button>
               </>
             ) : (
-              <button onClick={() => startLogin()} className="hover:underline">
+              <Link href="/login" className="hover:underline">
                 Iniciar sesión
-              </button>
+              </Link>
             )}
           </div>
         </div>
@@ -146,6 +145,10 @@ export default function Navbar() {
               )}
             </div>
 
+            <Link href="/catalog" className="text-slate-700 hover:text-slate-900 whitespace-nowrap">
+              Catálogo
+            </Link>
+
             <Link href="/sellers">
               <a className="text-slate-700 hover:text-slate-900 whitespace-nowrap">
                 Directorio de Tiendas
@@ -201,6 +204,11 @@ export default function Navbar() {
                 </a>
               </Link>
             ))}
+            <Link href="/catalog">
+              <a className="block text-slate-700 hover:text-slate-900 py-2">
+                Catálogo
+              </a>
+            </Link>
             <Link href="/sellers">
               <a className="block text-slate-700 hover:text-slate-900 py-2">
                 Directorio de Tiendas

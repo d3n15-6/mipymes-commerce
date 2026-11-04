@@ -15,3 +15,10 @@
 - [x] Crear página de checkout con validación de datos.
 - [x] Implementar procedimientos tRPC para órdenes y pagos.
 - [x] Implementar historial de órdenes para compradores.
+- [x] Registrar la ruta `/login` y completar la página de inicio de sesión con Manus OAuth.
+- [x] Actualizar la navegación para dirigir el acceso a `/login` sin iniciar OAuth durante el render.
+- [x] Ejecutar TypeScript, build y pruebas Vitest; verificar la navegación principal en el navegador.
+- [x] Verificar en navegador los enlaces y estados principales del Navbar: inicio, catálogo, directorio y registro.
+- [x] Añadir el enlace visible `Catálogo` al Navbar para que la navegación principal sea explícita.
+- [x] Verificar mediante clicks reales del Navbar el logo/inicio, Catálogo, Directorio, Iniciar sesión y Vender.
+- [ ] Guardar checkpoint y sincronizar los cambios de esta fase con GitHub.
