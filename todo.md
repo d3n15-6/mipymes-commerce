@@ -31,4 +31,4 @@
 - [x] Añadir pruebas unitarias para el contrato de analytics y ejecutar typecheck, tests y build.
 - [x] Persistir `orderItems` durante el checkout y corregir conteos e ingresos de analytics.
 - [x] Verificar mediante interacción real la pestaña `Análisis` y su acceso protegido.
-- [ ] Actualizar AVANCE.md, guardar checkpoint y sincronizar la fase con GitHub.
+- [x] Actualizar AVANCE.md, guardar checkpoint y sincronizar la fase con GitHub.

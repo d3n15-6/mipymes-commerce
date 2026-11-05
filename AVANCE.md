@@ -119,6 +119,7 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 - [x] Corregir el resumen con `COUNT(DISTINCT o.id)` y alinear ingresos entre resumen y tendencia.
 - [x] Cubrir permisos, períodos, validación de items y contrato con 6 pruebas Vitest.
 - [x] Validar typecheck, pruebas y build; verificar por navegador la pestaña Análisis y su protección de acceso.
+- [x] Sincronizar la Fase 13 con GitHub en el commit `743f149d`.
 
 ## Próximas Mejoras (Opcional)
 
