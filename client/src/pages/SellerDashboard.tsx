@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Plus, Edit, Trash2, Eye, Package, TrendingUp, Star } from "lucide-react";
+import SellerAnalytics from "@/components/SellerAnalytics";
 
 // Mock seller data
 const mockSellerData = {
@@ -166,9 +167,10 @@ export default function SellerDashboard() {
 
         {/* Tabs */}
         <Tabs defaultValue="products" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="products">Mis Productos</TabsTrigger>
             <TabsTrigger value="orders">Órdenes</TabsTrigger>
+            <TabsTrigger value="analytics">Análisis</TabsTrigger>
             <TabsTrigger value="settings">Configuración</TabsTrigger>
           </TabsList>
 
@@ -370,6 +372,11 @@ export default function SellerDashboard() {
                 </div>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          {/* Analytics Tab */}
+          <TabsContent value="analytics" className="mt-6">
+            <SellerAnalytics />
           </TabsContent>
 
           {/* Settings Tab */}

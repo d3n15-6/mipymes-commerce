@@ -108,6 +108,18 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 - [x] Ejecutar typecheck, build de producción y pruebas Vitest (2 archivos, 2 pruebas aprobadas).
 - [x] Verificar visualmente `/login` y hacer click en logo/inicio, Catálogo, Directorio, Iniciar sesión y Vender.
 
+## Fase 13: Panel de Análisis para Vendedores
+
+- [x] Crear agregaciones de ingresos, órdenes, ticket promedio y unidades vendidas por período.
+- [x] Proteger las consultas de analytics para que cada vendedor solo vea sus propios datos.
+- [x] Añadir tendencias diarias, distribución de estados y productos destacados con consultas SQL agregadas.
+- [x] Integrar pestaña responsive de análisis en `SellerDashboard.tsx` con períodos de 7, 30 y 90 días.
+- [x] Añadir visualizaciones de área, dona y barras con estados de carga y vacío.
+- [x] Persistir `orderItems` durante el checkout para que las métricas usen ventas reales.
+- [x] Corregir el resumen con `COUNT(DISTINCT o.id)` y alinear ingresos entre resumen y tendencia.
+- [x] Cubrir permisos, períodos, validación de items y contrato con 6 pruebas Vitest.
+- [x] Validar typecheck, pruebas y build; verificar por navegador la pestaña Análisis y su protección de acceso.
+
 ## Próximas Mejoras (Opcional)
 
 - [ ] Configurar credenciales reales por vendedor y completar la integración de creación de pagos PagoPar.
@@ -117,4 +129,4 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 - [ ] Agregar integración con Stripe como segunda opción de pago.
 - [ ] Implementar notificaciones por correo para confirmación de órdenes.
 - [ ] Crear sistema de mensajería entre compradores y vendedores.
-- [ ] Implementar panel de análisis para vendedores con estadísticas de ventas.
+- [x] Implementar panel de análisis para vendedores con estadísticas de ventas.

@@ -77,6 +77,11 @@ export default function Checkout() {
         totalAmount: total,
         discount: orderData.discount,
         shipping: orderData.shipping,
+        items: cartItems.map((item: any) => ({
+          productId: Number(item.productId ?? item.id),
+          quantity: Number(item.quantity),
+          priceAtPurchase: Number(item.price),
+        })),
       });
 
       if (result.success) {

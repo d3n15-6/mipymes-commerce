@@ -22,3 +22,13 @@
 - [x] Añadir el enlace visible `Catálogo` al Navbar para que la navegación principal sea explícita.
 - [x] Verificar mediante clicks reales del Navbar el logo/inicio, Catálogo, Directorio, Iniciar sesión y Vender.
 - [x] Guardar checkpoint y sincronizar los cambios de esta fase con GitHub.
+
+## Fase 13: Panel de Análisis para Vendedores
+
+- [x] Crear consultas agregadas de ventas protegidas por vendedor.
+- [x] Exponer estadísticas, tendencias, estados y productos destacados mediante tRPC.
+- [x] Integrar una vista analítica responsive en el panel del vendedor.
+- [x] Añadir pruebas unitarias para el contrato de analytics y ejecutar typecheck, tests y build.
+- [x] Persistir `orderItems` durante el checkout y corregir conteos e ingresos de analytics.
+- [x] Verificar mediante interacción real la pestaña `Análisis` y su acceso protegido.
+- [ ] Actualizar AVANCE.md, guardar checkpoint y sincronizar la fase con GitHub.

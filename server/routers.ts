@@ -3,7 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { getBuyerProfile, getSellerProfile, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, createOrder, getOrderById, getOrdersByBuyer, getOrdersBySeller, updateOrderStatus, createOrderItem, getOrderItems } from "./db";
+import { getBuyerProfile, getSellerProfile, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, createOrder, getOrderById, getOrdersByBuyer, getOrdersBySeller, updateOrderStatus, createOrderItem, getOrderItems, getSellerAnalytics } from "./db";
 
 export const appRouter = router({
   system: systemRouter,
@@ -213,6 +213,11 @@ export const appRouter = router({
         totalAmount: z.number(),
         discount: z.number().optional(),
         shipping: z.number().optional(),
+        items: z.array(z.object({
+          productId: z.number(),
+          quantity: z.number().int().positive(),
+          priceAtPurchase: z.number().int().nonnegative(),
+        })).min(1),
       }))
       .mutation(async ({ ctx, input }) => {
         const order = await createOrder({
@@ -223,7 +228,9 @@ export const appRouter = router({
           shipping: input.shipping || 0,
           status: 'pending',
         });
-        return { success: true, orderId: (order as any).insertId };
+        const orderId = Number((order as any).insertId);
+        await Promise.all(input.items.map(item => createOrderItem({ ...item, orderId })));
+        return { success: true, orderId };
       }),
     updateStatus: protectedProcedure
       .input(z.object({
@@ -236,6 +243,14 @@ export const appRouter = router({
         if (order.sellerId !== ctx.user.id) throw new Error("Unauthorized");
         await updateOrderStatus(input.orderId, input.status);
         return { success: true };
+      }),
+  }),
+  analytics: router({
+    seller: protectedProcedure
+      .input(z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30) }))
+      .query(async ({ ctx, input }) => {
+        if (ctx.user.role !== "seller") throw new Error("Only sellers can access analytics");
+        return await getSellerAnalytics(ctx.user.id, input.days);
       }),
   }),
 });

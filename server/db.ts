@@ -1,4 +1,4 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem } from "../drizzle/schema";
 import { ENV } from './_core/env';
@@ -271,4 +271,94 @@ export async function getOrderItems(orderId: number) {
   const db = await getDb();
   if (!db) return [];
   return await db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
+}
+
+// Seller analytics queries. The sellerId is always supplied by the protected
+// tRPC procedure, so a seller can only aggregate their own orders.
+export async function getSellerAnalytics(sellerId: number, days: 7 | 30 | 90 = 30) {
+  const db = await getDb();
+  if (!db) {
+    return {
+      summary: { revenue: 0, orders: 0, averageOrderValue: 0, productsSold: 0 },
+      trend: [],
+      topProducts: [],
+      statuses: [],
+    };
+  }
+
+  const period = sql.raw(String(days));
+  const periodFilter = sql`o.sellerId = ${sellerId} AND o.createdAt >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY)`;
+
+  const [summaryRows, trendRows, productRows, statusRows] = await Promise.all([
+    db.execute(sql`
+      SELECT
+        COALESCE(SUM(CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN CASE WHEN oi.orderId IS NULL THEN o.totalAmount ELSE oi.quantity * oi.priceAtPurchase END ELSE 0 END), 0) AS revenue,
+        COUNT(DISTINCT o.id) AS orders,
+        COALESCE(SUM(CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN oi.quantity ELSE 0 END), 0) AS productsSold
+      FROM orders o
+      LEFT JOIN orderItems oi ON oi.orderId = o.id
+      WHERE ${periodFilter}
+    `),
+    db.execute(sql`
+      SELECT
+        DATE(o.createdAt) AS date,
+        COUNT(DISTINCT o.id) AS orders,
+        COALESCE(SUM(CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN CASE WHEN oi.orderId IS NULL THEN o.totalAmount ELSE oi.quantity * oi.priceAtPurchase END ELSE 0 END), 0) AS revenue
+      FROM orders o
+      LEFT JOIN orderItems oi ON oi.orderId = o.id
+      WHERE ${periodFilter}
+      GROUP BY DATE(o.createdAt)
+      ORDER BY date ASC
+    `),
+    db.execute(sql`
+      SELECT
+        p.id,
+        p.name,
+        COALESCE(SUM(CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN oi.quantity ELSE 0 END), 0) AS units,
+        COALESCE(SUM(CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN oi.quantity * oi.priceAtPurchase ELSE 0 END), 0) AS revenue
+      FROM orders o
+      INNER JOIN orderItems oi ON oi.orderId = o.id
+      INNER JOIN products p ON p.id = oi.productId
+      WHERE ${periodFilter}
+      GROUP BY p.id, p.name
+      ORDER BY revenue DESC
+      LIMIT 5
+    `),
+    db.execute(sql`
+      SELECT COALESCE(o.status, 'pending') AS status, COUNT(*) AS count
+      FROM orders o
+      WHERE ${periodFilter}
+      GROUP BY o.status
+      ORDER BY count DESC
+    `),
+  ]);
+
+  const rows = (result: unknown) => (Array.isArray(result) ? result[0] : []) as Record<string, unknown>[];
+  const summary = rows(summaryRows)[0] ?? {};
+  const revenue = Number(summary.revenue ?? 0);
+  const ordersCount = Number(summary.orders ?? 0);
+
+  return {
+    summary: {
+      revenue,
+      orders: ordersCount,
+      averageOrderValue: ordersCount ? Math.round(revenue / ordersCount) : 0,
+      productsSold: Number(summary.productsSold ?? 0),
+    },
+    trend: rows(trendRows).map(row => ({
+      date: String(row.date ?? ""),
+      orders: Number(row.orders ?? 0),
+      revenue: Number(row.revenue ?? 0),
+    })),
+    topProducts: rows(productRows).map(row => ({
+      id: Number(row.id),
+      name: String(row.name ?? "Producto"),
+      units: Number(row.units ?? 0),
+      revenue: Number(row.revenue ?? 0),
+    })),
+    statuses: rows(statusRows).map(row => ({
+      status: String(row.status ?? "pending"),
+      count: Number(row.count ?? 0),
+    })),
+  };
 }
