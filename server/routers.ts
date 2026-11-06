@@ -3,7 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { getBuyerProfile, getSellerProfile, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, createOrder, getOrderById, getOrdersByBuyer, getOrdersBySeller, updateOrderStatus, createOrderItem, getOrderItems, getSellerAnalytics } from "./db";
+import { getBuyerProfile, getSellerProfile, getPublicSellerStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, createOrder, getOrderById, getOrdersByBuyer, getOrdersBySeller, updateOrderStatus, createOrderItem, getOrderItems, getSellerAnalytics } from "./db";
 
 export const appRouter = router({
   system: systemRouter,
@@ -137,6 +137,13 @@ export const appRouter = router({
         if (product.sellerId !== ctx.user.id) throw new Error("Unauthorized");
         await updateProduct(input.id, input);
         return { success: true };
+      }),
+  }),
+  stores: router({
+    getById: publicProcedure
+      .input(z.object({ sellerId: z.number().int().positive() }))
+      .query(async ({ input }) => {
+        return await getPublicSellerStore(input.sellerId);
       }),
   }),
   cart: router({

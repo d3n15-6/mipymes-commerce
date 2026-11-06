@@ -32,3 +32,11 @@
 - [x] Persistir `orderItems` durante el checkout y corregir conteos e ingresos de analytics.
 - [x] Verificar mediante interacción real la pestaña `Análisis` y su acceso protegido.
 - [x] Actualizar AVANCE.md, guardar checkpoint y sincronizar la fase con GitHub.
+
+## Fase 14: Página interna de tienda desde el Directorio
+
+- [x] Registrar la ruta `/seller/:id` y conectar `Ver Tienda` con la página interna.
+- [x] Exponer el perfil público de la tienda y sus productos activos mediante tRPC.
+- [x] Mostrar información de contacto, estado de tienda y catálogo enlazado a `/product/:id`.
+- [x] Cubrir validación del identificador y contrato público con pruebas automatizadas.
+- [x] Verificar la navegación en navegador, ejecutar typecheck/tests/build, actualizar AVANCE.md y commitear en GitHub.

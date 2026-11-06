@@ -6,6 +6,7 @@ import Login from "@/pages/Login";
 import Catalog from "@/pages/Catalog";
 import ProductDetail from "@/pages/ProductDetail";
 import SellerDirectory from "@/pages/SellerDirectory";
+import SellerStore from "@/pages/SellerStore";
 import SellerDashboard from "@/pages/SellerDashboard";
 import Cart from "@/pages/Cart";
 import Reviews from "@/pages/Reviews";
@@ -28,6 +29,7 @@ function Router() {
       <Route path="/catalog" component={Catalog} />
       <Route path="/product/:id" component={ProductDetail} />
       <Route path="/sellers" component={SellerDirectory} />
+      <Route path="/seller/:id" component={SellerStore} />
       <Route path="/seller-dashboard" component={SellerDashboard} />
       <Route path="/cart" component={Cart} />
       <Route path="/reviews" component={Reviews} />

@@ -140,6 +140,35 @@ export async function getProductsBySeller(sellerId: number) {
   return await db.select().from(products).where(and(eq(products.sellerId, sellerId), eq(products.isActive, 1)));
 }
 
+export async function getPublicSellerStore(sellerId: number) {
+  const [profile, sellerProducts] = await Promise.all([
+    getSellerProfile(sellerId),
+    getProductsBySeller(sellerId),
+  ]);
+
+  if (!profile) return undefined;
+
+  return {
+    profile: {
+      id: profile.userId,
+      businessName: profile.businessName,
+      businessDescription: profile.businessDescription,
+      businessCategory: profile.businessCategory,
+      phone: profile.phone,
+      email: profile.email,
+      city: profile.city,
+      country: profile.country,
+      logoUrl: profile.logoUrl,
+      bannerUrl: profile.bannerUrl,
+      website: profile.website,
+      rating: profile.rating,
+      totalReviews: profile.totalReviews,
+      isVerified: profile.isVerified,
+    },
+    products: sellerProducts,
+  };
+}
+
 export async function getProductsByCategory(categoryId: number) {
   const db = await getDb();
   if (!db) return [];

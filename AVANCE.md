@@ -123,6 +123,16 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 
 ## Próximas Mejoras (Opcional)
 
+## Fase 14: Página Interna de Tienda desde el Directorio
+
+- [x] Registrar la ruta `/seller/:id` y conectar el botón `Ver Tienda` del directorio.
+- [x] Añadir el procedimiento público `stores.getById` con perfil empresarial y productos activos.
+- [x] Crear `SellerStore.tsx` con información de contacto, estado vacío y catálogo de productos.
+- [x] Enlazar cada producto de la tienda con su ficha existente `/product/:id`.
+- [x] Añadir pruebas del contrato público y validación del identificador.
+- [x] Verificar en navegador la tienda real y el estado sin productos; ejecutar 8 pruebas Vitest, typecheck y build.
+- [x] Dejar preparada la fase para commit y sincronización con GitHub.
+
 - [ ] Configurar credenciales reales por vendedor y completar la integración de creación de pagos PagoPar.
 - [ ] Implementar integración real con API de PagoPar para generación de tokens y transacciones.
 - [ ] Crear webhook de confirmación de pago y página de confirmación exitosa/cancelada.
