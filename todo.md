@@ -40,3 +40,11 @@
 - [x] Mostrar información de contacto, estado de tienda y catálogo enlazado a `/product/:id`.
 - [x] Cubrir validación del identificador y contrato público con pruebas automatizadas.
 - [x] Verificar la navegación en navegador, ejecutar typecheck/tests/build, actualizar AVANCE.md y commitear en GitHub.
+
+## Fase 15: Directorio real, filtros por tienda y seguimiento
+
+- [x] Reemplazar el listado mock del Directorio por tiendas reales desde tRPC.
+- [x] Añadir búsqueda, categoría y ordenamiento dentro de cada tienda.
+- [x] Crear persistencia de tiendas seguidas/favoritas para compradores.
+- [x] Integrar controles de seguir/dejar de seguir con estados de carga y autenticación.
+- [x] Ampliar pruebas, verificar navegador, ejecutar typecheck/tests/build y sincronizar con GitHub.

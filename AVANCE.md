@@ -133,6 +133,16 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 - [x] Verificar en navegador la tienda real y el estado sin productos; ejecutar 8 pruebas Vitest, typecheck y build.
 - [x] Dejar preparada la fase para commit y sincronización con GitHub.
 
+## Fase 15: Directorio Real, Filtros por Tienda y Seguimiento
+
+- [x] Reemplazar el listado mock del Directorio por `stores.list` desde tRPC.
+- [x] Añadir búsqueda por tienda/ciudad/categoría y ordenamiento por calificación o cantidad de productos.
+- [x] Añadir búsqueda y filtros de categoría/precio/nombre dentro de cada tienda.
+- [x] Crear tabla `storeFollows` y procedimientos protegidos para seguir/dejar de seguir tiendas.
+- [x] Restringir el seguimiento exclusivamente al rol `buyer` y cubrir vendedores no autorizados en pruebas.
+- [x] Integrar botón de seguimiento con estados de carga, autenticación y toasts.
+- [x] Validar con 13 pruebas Vitest, typecheck, build de producción, navegación real y controles visibles en navegador.
+
 - [ ] Configurar credenciales reales por vendedor y completar la integración de creación de pagos PagoPar.
 - [ ] Implementar integración real con API de PagoPar para generación de tokens y transacciones.
 - [ ] Crear webhook de confirmación de pago y página de confirmación exitosa/cancelada.

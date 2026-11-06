@@ -3,7 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { getBuyerProfile, getSellerProfile, getPublicSellerStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, createOrder, getOrderById, getOrdersByBuyer, getOrdersBySeller, updateOrderStatus, createOrderItem, getOrderItems, getSellerAnalytics } from "./db";
+import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, createOrder, getOrderById, getOrdersByBuyer, getOrdersBySeller, updateOrderStatus, createOrderItem, getOrderItems, getSellerAnalytics } from "./db";
 
 export const appRouter = router({
   system: systemRouter,
@@ -140,10 +140,33 @@ export const appRouter = router({
       }),
   }),
   stores: router({
+    list: publicProcedure.query(async () => {
+      return await getPublicSellers();
+    }),
     getById: publicProcedure
       .input(z.object({ sellerId: z.number().int().positive() }))
       .query(async ({ input }) => {
         return await getPublicSellerStore(input.sellerId);
+      }),
+    isFollowing: protectedProcedure
+      .input(z.object({ sellerId: z.number().int().positive() }))
+      .query(async ({ ctx, input }) => {
+        if (ctx.user.role !== "buyer") throw new Error("Only buyers can follow stores");
+        return await isStoreFollowed(ctx.user.id, input.sellerId);
+      }),
+    follow: protectedProcedure
+      .input(z.object({ sellerId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "buyer") throw new Error("Only buyers can follow stores");
+        await followStore(ctx.user.id, input.sellerId);
+        return { success: true };
+      }),
+    unfollow: protectedProcedure
+      .input(z.object({ sellerId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "buyer") throw new Error("Only buyers can follow stores");
+        await unfollowStore(ctx.user.id, input.sellerId);
+        return { success: true };
       }),
   }),
   cart: router({

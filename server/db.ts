@@ -1,6 +1,6 @@
 import { eq, and, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem } from "../drizzle/schema";
+import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -167,6 +167,52 @@ export async function getPublicSellerStore(sellerId: number) {
     },
     products: sellerProducts,
   };
+}
+
+export async function getPublicSellers() {
+  const db = await getDb();
+  if (!db) return [];
+  const profiles = await db.select().from(sellerProfiles);
+  return await Promise.all(profiles.map(async profile => {
+    const sellerProducts = await getProductsBySeller(profile.userId);
+    return {
+      id: profile.userId,
+      name: profile.businessName,
+      category: profile.businessCategory || "General",
+      city: profile.city || "Paraguay",
+      rating: profile.rating ? profile.rating / 10 : 0,
+      reviews: profile.totalReviews || 0,
+      verified: profile.isVerified === 1,
+      description: profile.businessDescription || "Tienda MiPyME local",
+      logoUrl: profile.logoUrl,
+      productCount: sellerProducts.length,
+      phone: profile.phone,
+      email: profile.email,
+      website: profile.website,
+    };
+  }));
+}
+
+export async function isStoreFollowed(buyerId: number, sellerId: number) {
+  const db = await getDb();
+  if (!db) return false;
+  const result = await db.select({ id: storeFollows.id }).from(storeFollows)
+    .where(and(eq(storeFollows.buyerId, buyerId), eq(storeFollows.sellerId, sellerId))).limit(1);
+  return result.length > 0;
+}
+
+export async function followStore(buyerId: number, sellerId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  if (!(await isStoreFollowed(buyerId, sellerId))) {
+    await db.insert(storeFollows).values({ buyerId, sellerId });
+  }
+}
+
+export async function unfollowStore(buyerId: number, sellerId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(storeFollows).where(and(eq(storeFollows.buyerId, buyerId), eq(storeFollows.sellerId, sellerId)));
 }
 
 export async function getProductsByCategory(categoryId: number) {

@@ -149,6 +149,19 @@ export type Wishlist = typeof wishlists.$inferSelect;
 export type InsertWishlist = typeof wishlists.$inferInsert;
 
 /**
+ * Stores followed by buyers for quick access to preferred MiPyMEs.
+ */
+export const storeFollows = mysqlTable("storeFollows", {
+  id: int("id").autoincrement().primaryKey(),
+  buyerId: int("buyerId").notNull(),
+  sellerId: int("sellerId").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type StoreFollow = typeof storeFollows.$inferSelect;
+export type InsertStoreFollow = typeof storeFollows.$inferInsert;
+
+/**
  * Shopping cart table.
  */
 export const cartItems = mysqlTable("cartItems", {
