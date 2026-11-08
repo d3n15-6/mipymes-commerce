@@ -48,3 +48,11 @@
 - [x] Crear persistencia de tiendas seguidas/favoritas para compradores.
 - [x] Integrar controles de seguir/dejar de seguir con estados de carga y autenticación.
 - [x] Ampliar pruebas, verificar navegador, ejecutar typecheck/tests/build y sincronizar con GitHub.
+
+## Fase 16: Dashboard administrativo de MiPyMEs Market
+
+- [x] Añadir métricas globales y por tienda: ventas, carritos abandonados, productos vendidos y tiendas destacadas.
+- [x] Añadir rankings de rating, compras y visitas, además de dispositivos y género con telemetría explícita.
+- [x] Crear acceso protegido para administradores y vista responsive con gráfico Recharts y tablas administrativas.
+- [x] Añadir listado de usuarios/tiendas, controles de bloqueo y auditoría con actor, motivo, objetivo y fecha.
+- [x] Ejecutar migración, pruebas, typecheck/build, verificación del navegador, actualizar documentación y sincronizar GitHub.

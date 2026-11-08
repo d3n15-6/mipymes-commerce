@@ -36,6 +36,20 @@
       "when": 1793957565288,
       "tag": "0004_nice_vance_astro",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1794142737545,
+      "tag": "0005_tricky_photon",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1794143120557,
+      "tag": "0006_fluffy_vanisher",
+      "breakpoints": true
     }
   ]
 }

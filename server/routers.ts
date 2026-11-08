@@ -1,9 +1,9 @@
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
+import { adminProcedure, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, createOrder, getOrderById, getOrdersByBuyer, getOrdersBySeller, updateOrderStatus, createOrderItem, getOrderItems, getSellerAnalytics } from "./db";
+import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, createOrder, getOrderById, getOrdersByBuyer, getOrdersBySeller, updateOrderStatus, createOrderItem, getOrderItems, getSellerAnalytics, getAdminDashboard, getAdminModerationList, setUserBlocked, setSellerBlocked, createAnalyticsEvent } from "./db";
 
 export const appRouter = router({
   system: systemRouter,
@@ -22,6 +22,7 @@ export const appRouter = router({
         address: z.string().optional(),
         city: z.string().optional(),
         country: z.string().optional(),
+        gender: z.enum(["male", "female", "non_binary", "prefer_not_to_say"]).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         if (!ctx.user) throw new Error("User not authenticated");
@@ -61,6 +62,7 @@ export const appRouter = router({
         address: z.string().optional(),
         city: z.string().optional(),
         country: z.string().optional(),
+        gender: z.enum(["male", "female", "non_binary", "prefer_not_to_say"]).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         await updateBuyerProfile(ctx.user.id, input);
@@ -81,6 +83,43 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         await updateSellerProfile(ctx.user.id, input);
         return { success: true };
+      }),
+  }),
+  admin: router({
+    dashboard: adminProcedure.query(async () => getAdminDashboard()),
+    moderation: adminProcedure.query(async () => getAdminModerationList()),
+    setUserBlocked: adminProcedure
+      .input(z.object({ userId: z.number().int().positive(), isBlocked: z.boolean(), reason: z.string().max(500).optional() }))
+      .mutation(async ({ ctx, input }) => {
+        if (input.userId === ctx.user.id) throw new Error("You cannot block your own admin account");
+        await setUserBlocked(input.userId, input.isBlocked, ctx.user.id, input.reason);
+        return { success: true };
+      }),
+    setSellerBlocked: adminProcedure
+      .input(z.object({ sellerId: z.number().int().positive(), isBlocked: z.boolean(), reason: z.string().max(500).optional() }))
+      .mutation(async ({ ctx, input }) => {
+        await setSellerBlocked(input.sellerId, input.isBlocked, ctx.user.id, input.reason);
+        return { success: true };
+      }),
+  }),
+  analytics: router({
+    track: publicProcedure
+      .input(z.object({
+        eventType: z.enum(["page_view", "store_view", "product_view"]),
+        sellerId: z.number().int().positive().optional(),
+        productId: z.number().int().positive().optional(),
+        deviceType: z.enum(["desktop", "mobile", "tablet", "unknown"]).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const buyer = ctx.user ? await getBuyerProfile(ctx.user.id) : undefined;
+        await createAnalyticsEvent({ ...input, userId: ctx.user?.id, gender: buyer?.gender ?? undefined });
+        return { success: true };
+      }),
+    seller: protectedProcedure
+      .input(z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30) }))
+      .query(async ({ ctx, input }) => {
+        if (ctx.user.role !== "seller") throw new Error("Only sellers can access analytics");
+        return await getSellerAnalytics(ctx.user.id, input.days);
       }),
   }),
   products: router({
@@ -115,6 +154,7 @@ export const appRouter = router({
         if (ctx.user.role !== 'seller') throw new Error("Only sellers can create products");
         const sellerProfile = await getSellerProfile(ctx.user.id);
         if (!sellerProfile) throw new Error("Seller profile not found");
+        if (sellerProfile.isBlocked === 1) throw new Error("Store is blocked");
         await createProduct({
           ...input,
           sellerId: ctx.user.id,
@@ -135,6 +175,8 @@ export const appRouter = router({
         const product = await getProductById(input.id);
         if (!product) throw new Error("Product not found");
         if (product.sellerId !== ctx.user.id) throw new Error("Unauthorized");
+        const sellerProfile = await getSellerProfile(ctx.user.id);
+        if (sellerProfile?.isBlocked === 1) throw new Error("Store is blocked");
         await updateProduct(input.id, input);
         return { success: true };
       }),
@@ -273,14 +315,6 @@ export const appRouter = router({
         if (order.sellerId !== ctx.user.id) throw new Error("Unauthorized");
         await updateOrderStatus(input.orderId, input.status);
         return { success: true };
-      }),
-  }),
-  analytics: router({
-    seller: protectedProcedure
-      .input(z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30) }))
-      .query(async ({ ctx, input }) => {
-        if (ctx.user.role !== "seller") throw new Error("Only sellers can access analytics");
-        return await getSellerAnalytics(ctx.user.id, input.days);
       }),
   }),
 });

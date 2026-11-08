@@ -1,6 +1,6 @@
 import { eq, and, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem } from "../drizzle/schema";
+import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -146,7 +146,7 @@ export async function getPublicSellerStore(sellerId: number) {
     getProductsBySeller(sellerId),
   ]);
 
-  if (!profile) return undefined;
+  if (!profile || profile.isBlocked === 1) return undefined;
 
   return {
     profile: {
@@ -172,7 +172,7 @@ export async function getPublicSellerStore(sellerId: number) {
 export async function getPublicSellers() {
   const db = await getDb();
   if (!db) return [];
-  const profiles = await db.select().from(sellerProfiles);
+  const profiles = (await db.select().from(sellerProfiles)).filter(profile => profile.isBlocked !== 1);
   return await Promise.all(profiles.map(async profile => {
     const sellerProducts = await getProductsBySeller(profile.userId);
     return {
@@ -436,4 +436,98 @@ export async function getSellerAnalytics(sellerId: number, days: 7 | 30 | 90 = 3
       count: Number(row.count ?? 0),
     })),
   };
+}
+
+function sqlRows(result: unknown) {
+  return (Array.isArray(result) ? result[0] : []) as Record<string, unknown>[];
+}
+
+/** Marketplace-wide metrics for admin users. No client can supply seller scope here. */
+export async function getAdminDashboard() {
+  const db = await getDb();
+  if (!db) {
+    return {
+      summary: { sales: 0, orders: 0, abandonedCarts: 0, users: 0, sellers: 0, blocked: 0 },
+      abandonedCartsByStore: [], salesByStore: [], topProducts: [], topRatedStores: [], mostPurchasedStores: [], mostVisitedStores: [], devices: [], genders: [],
+    };
+  }
+
+  const [summaryResult, abandonedResult, salesResult, productsResult, ratedResult, purchasedResult, visitedResult, devicesResult, gendersResult] = await Promise.all([
+    db.execute(sql`SELECT
+      COALESCE((SELECT SUM(CASE WHEN status NOT IN ('cancelled', 'refunded') THEN totalAmount ELSE 0 END) FROM orders), 0) AS sales,
+      (SELECT COUNT(*) FROM orders) AS orders,
+      (SELECT COUNT(*) FROM cartItems) AS abandonedCarts,
+      (SELECT COUNT(*) FROM users) AS users,
+      (SELECT COUNT(*) FROM users WHERE role = 'seller') AS sellers,
+      (SELECT COUNT(*) FROM users WHERE isBlocked = 1) + (SELECT COUNT(*) FROM sellerProfiles WHERE isBlocked = 1) AS blocked`),
+    db.execute(sql`SELECT sp.userId AS sellerId, sp.businessName AS name, COUNT(ci.id) AS carts
+      FROM cartItems ci INNER JOIN products p ON p.id = ci.productId INNER JOIN sellerProfiles sp ON sp.userId = p.sellerId
+      GROUP BY sp.userId, sp.businessName ORDER BY carts DESC LIMIT 10`),
+    db.execute(sql`SELECT sp.userId AS sellerId, sp.businessName AS name,
+      COALESCE(SUM(CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN o.totalAmount ELSE 0 END), 0) AS sales,
+      COUNT(DISTINCT CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN o.id END) AS orders
+      FROM sellerProfiles sp LEFT JOIN orders o ON o.sellerId = sp.userId
+      GROUP BY sp.userId, sp.businessName ORDER BY sales DESC LIMIT 10`),
+    db.execute(sql`SELECT p.id, p.name, sp.businessName AS store, COALESCE(SUM(CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN oi.quantity ELSE 0 END), 0) AS units
+      FROM orderItems oi INNER JOIN products p ON p.id = oi.productId INNER JOIN orders o ON o.id = oi.orderId INNER JOIN sellerProfiles sp ON sp.userId = p.sellerId
+      GROUP BY p.id, p.name, sp.businessName ORDER BY units DESC LIMIT 10`),
+    db.execute(sql`SELECT userId AS sellerId, businessName AS name, rating / 10 AS rating, totalReviews AS reviews
+      FROM sellerProfiles WHERE isBlocked = 0 ORDER BY rating DESC, totalReviews DESC LIMIT 10`),
+    db.execute(sql`SELECT sp.userId AS sellerId, sp.businessName AS name, COALESCE(SUM(CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN oi.quantity ELSE 0 END), 0) AS units
+      FROM sellerProfiles sp LEFT JOIN products p ON p.sellerId = sp.userId LEFT JOIN orderItems oi ON oi.productId = p.id LEFT JOIN orders o ON o.id = oi.orderId
+      GROUP BY sp.userId, sp.businessName ORDER BY units DESC LIMIT 10`),
+    db.execute(sql`SELECT sp.userId AS sellerId, sp.businessName AS name, COUNT(ae.id) AS visits
+      FROM analyticsEvents ae INNER JOIN sellerProfiles sp ON sp.userId = ae.sellerId
+      WHERE ae.eventType = 'store_view' GROUP BY sp.userId, sp.businessName ORDER BY visits DESC LIMIT 10`),
+    db.execute(sql`SELECT COALESCE(deviceType, 'unknown') AS device, COUNT(*) AS count FROM analyticsEvents GROUP BY deviceType ORDER BY count DESC`),
+    db.execute(sql`SELECT COALESCE(gender, 'unknown') AS gender, COUNT(*) AS count FROM analyticsEvents WHERE gender IS NOT NULL OR eventType = 'page_view' GROUP BY gender ORDER BY count DESC`),
+  ]);
+
+  const summary = sqlRows(summaryResult)[0] ?? {};
+  const mapRows = (result: unknown, fields: Record<string, string>) => sqlRows(result).map(row => Object.fromEntries(Object.entries(fields).map(([key, source]) => [key, typeof row[source] === "number" ? row[source] : Number(row[source] ?? 0) || String(row[source] ?? "")]))) as any[];
+
+  return {
+    summary: {
+      sales: Number(summary.sales ?? 0), orders: Number(summary.orders ?? 0), abandonedCarts: Number(summary.abandonedCarts ?? 0), users: Number(summary.users ?? 0), sellers: Number(summary.sellers ?? 0), blocked: Number(summary.blocked ?? 0),
+    },
+    abandonedCartsByStore: mapRows(abandonedResult, { sellerId: "sellerId", name: "name", carts: "carts" }),
+    salesByStore: mapRows(salesResult, { sellerId: "sellerId", name: "name", sales: "sales", orders: "orders" }),
+    topProducts: mapRows(productsResult, { id: "id", name: "name", store: "store", units: "units" }),
+    topRatedStores: mapRows(ratedResult, { sellerId: "sellerId", name: "name", rating: "rating", reviews: "reviews" }),
+    mostPurchasedStores: mapRows(purchasedResult, { sellerId: "sellerId", name: "name", units: "units" }),
+    mostVisitedStores: mapRows(visitedResult, { sellerId: "sellerId", name: "name", visits: "visits" }),
+    devices: mapRows(devicesResult, { device: "device", count: "count" }),
+    genders: mapRows(gendersResult, { gender: "gender", count: "count" }),
+  };
+}
+
+export async function getAdminModerationList() {
+  const db = await getDb();
+  if (!db) return { users: [], stores: [] };
+  const [userResult, storeResult, auditResult] = await Promise.all([
+    db.execute(sql`SELECT u.id, u.name, u.email, u.role, u.isBlocked, u.lastSignedIn, bp.gender FROM users u LEFT JOIN buyerProfiles bp ON bp.userId = u.id ORDER BY u.lastSignedIn DESC LIMIT 100`),
+    db.execute(sql`SELECT sp.userId AS sellerId, sp.businessName AS name, sp.businessCategory AS category, sp.rating / 10 AS rating, sp.isBlocked, u.email FROM sellerProfiles sp INNER JOIN users u ON u.id = sp.userId ORDER BY sp.businessName ASC LIMIT 100`),
+    db.execute(sql`SELECT aa.id, aa.action, aa.targetType, aa.targetId, aa.reason, aa.createdAt, u.name AS actorName FROM adminActions aa LEFT JOIN users u ON u.id = aa.actorId ORDER BY aa.createdAt DESC LIMIT 25`),
+  ]);
+  return { users: sqlRows(userResult), stores: sqlRows(storeResult), audit: sqlRows(auditResult) };
+}
+
+export async function setUserBlocked(userId: number, isBlocked: boolean, actorId: number, reason?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(users).set({ isBlocked: isBlocked ? 1 : 0 }).where(eq(users.id, userId));
+  await db.insert(adminActions).values({ actorId, action: isBlocked ? "block" : "unblock", targetType: "user", targetId: userId, reason });
+}
+
+export async function setSellerBlocked(sellerId: number, isBlocked: boolean, actorId: number, reason?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(sellerProfiles).set({ isBlocked: isBlocked ? 1 : 0 }).where(eq(sellerProfiles.userId, sellerId));
+  await db.insert(adminActions).values({ actorId, action: isBlocked ? "block" : "unblock", targetType: "store", targetId: sellerId, reason });
+}
+
+export async function createAnalyticsEvent(event: { eventType: string; userId?: number; sellerId?: number; productId?: number; deviceType?: string; gender?: string }) {
+  const db = await getDb();
+  if (!db) return;
+  await db.insert(analyticsEvents).values(event);
 }

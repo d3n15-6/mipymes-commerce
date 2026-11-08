@@ -17,6 +17,7 @@ export const users = mysqlTable("users", {
   email: varchar("email", { length: 320 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
   role: mysqlEnum("role", ["user", "admin", "buyer", "seller"]).default("buyer").notNull(),
+  isBlocked: int("isBlocked").default(0).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
@@ -35,6 +36,7 @@ export const buyerProfiles = mysqlTable("buyerProfiles", {
   address: text("address"),
   city: varchar("city", { length: 100 }),
   country: varchar("country", { length: 100 }),
+  gender: varchar("gender", { length: 30 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
@@ -62,12 +64,41 @@ export const sellerProfiles = mysqlTable("sellerProfiles", {
   rating: int("rating").default(0),
   totalReviews: int("totalReviews").default(0),
   isVerified: int("isVerified").default(0),
+  isBlocked: int("isBlocked").default(0).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 
 export type SellerProfile = typeof sellerProfiles.$inferSelect;
 export type InsertSellerProfile = typeof sellerProfiles.$inferInsert;
+
+/** Lightweight behavioral telemetry used for marketplace-level insights. */
+export const analyticsEvents = mysqlTable("analyticsEvents", {
+  id: int("id").autoincrement().primaryKey(),
+  eventType: varchar("eventType", { length: 50 }).notNull(),
+  userId: int("userId"),
+  sellerId: int("sellerId"),
+  productId: int("productId"),
+  deviceType: varchar("deviceType", { length: 20 }),
+  gender: varchar("gender", { length: 30 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type AnalyticsEvent = typeof analyticsEvents.$inferSelect;
+export type InsertAnalyticsEvent = typeof analyticsEvents.$inferInsert;
+
+export const adminActions = mysqlTable("adminActions", {
+  id: int("id").autoincrement().primaryKey(),
+  actorId: int("actorId").notNull(),
+  action: varchar("action", { length: 50 }).notNull(),
+  targetType: varchar("targetType", { length: 30 }).notNull(),
+  targetId: int("targetId").notNull(),
+  reason: text("reason"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type AdminAction = typeof adminActions.$inferSelect;
+export type InsertAdminAction = typeof adminActions.$inferInsert;
 
 /**
  * Product categories table.

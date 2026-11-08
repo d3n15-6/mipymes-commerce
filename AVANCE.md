@@ -143,6 +143,17 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 - [x] Integrar botón de seguimiento con estados de carga, autenticación y toasts.
 - [x] Validar con 13 pruebas Vitest, typecheck, build de producción, navegación real y controles visibles en navegador.
 
+## Fase 16: Dashboard Administrativo de MiPyMEs Market
+
+- [x] Crear `AdminDashboard.tsx` con resumen de ventas, órdenes, carritos abandonados, usuarios, tiendas y bloqueos.
+- [x] Incorporar un gráfico Recharts de ventas por tienda y tablas administrativas responsive para usuarios y MiPyMEs.
+- [x] Añadir métricas por tienda, productos más vendidos, rating, compras y visitas.
+- [x] Añadir telemetría mínima de visitas y dispositivos, además de género opcional en el perfil comprador.
+- [x] Proteger consultas y mutaciones con `adminProcedure`; solo administradores pueden acceder al dashboard y moderar.
+- [x] Añadir bloqueo/desbloqueo de usuarios y tiendas; las tiendas bloqueadas dejan de aparecer públicamente y no pueden publicar productos.
+- [x] Registrar auditoría de bloqueos/desbloqueos con administrador, objetivo, motivo y fecha; mostrarla dentro del panel.
+- [x] Aplicar migraciones `0005_tricky_photon.sql` y `0006_fluffy_vanisher.sql`, ejecutar 15 pruebas Vitest, typecheck, build y verificar la ruta protegida en navegador.
+
 - [ ] Configurar credenciales reales por vendedor y completar la integración de creación de pagos PagoPar.
 - [ ] Implementar integración real con API de PagoPar para generación de tokens y transacciones.
 - [ ] Crear webhook de confirmación de pago y página de confirmación exitosa/cancelada.

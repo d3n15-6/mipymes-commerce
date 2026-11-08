@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useRoute } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import Navbar from "@/components/Navbar";
@@ -24,6 +24,7 @@ export default function SellerStore() {
   const [sortBy, setSortBy] = useState("featured");
   const validSellerId = Number.isInteger(sellerId) && sellerId > 0;
   const { data: store, isLoading, isError } = trpc.stores.getById.useQuery({ sellerId }, { enabled: validSellerId });
+  const trackStoreView = trpc.analytics.track.useMutation();
   const { data: isFollowing = false, isLoading: isFollowLoading } = trpc.stores.isFollowing.useQuery(
     { sellerId },
     { enabled: validSellerId && Boolean(user) }
@@ -76,6 +77,12 @@ export default function SellerStore() {
   };
 
   const followPending = followMutation.isPending || unfollowMutation.isPending;
+
+  useEffect(() => {
+    if (validSellerId) trackStoreView.mutate({ eventType: "store_view", sellerId, deviceType: typeof navigator !== "undefined" && /mobile|android|iphone/i.test(navigator.userAgent) ? "mobile" : "desktop" });
+    // Record one store visit per store route.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sellerId, validSellerId]);
 
   return (
     <div className="min-h-screen bg-slate-50">

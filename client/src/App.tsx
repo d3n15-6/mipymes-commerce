@@ -14,8 +14,10 @@ import Wishlist from "@/pages/Wishlist";
 import PaymentSettings from "@/pages/PaymentSettings";
 import Checkout from "@/pages/Checkout";
 import OrderHistory from "@/pages/OrderHistory";
+import AdminDashboard from "@/pages/AdminDashboard";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
+import AnalyticsTracker from "./components/AnalyticsTracker";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 
@@ -37,6 +39,7 @@ function Router() {
       <Route path="/payment-settings" component={PaymentSettings} />
       <Route path="/checkout" component={Checkout} />
       <Route path="/orders" component={OrderHistory} />
+      <Route path="/admin-dashboard" component={AdminDashboard} />
       <Route path="/404" component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />
@@ -58,6 +61,7 @@ function App() {
       >
         <TooltipProvider>
           <Toaster />
+          <AnalyticsTracker />
           <Router />
         </TooltipProvider>
       </ThemeProvider>

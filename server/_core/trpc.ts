@@ -16,6 +16,9 @@ const requireUser = t.middleware(async opts => {
   if (!ctx.user) {
     throw new TRPCError({ code: "UNAUTHORIZED", message: UNAUTHED_ERR_MSG });
   }
+  if (ctx.user.isBlocked === 1) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Tu cuenta está bloqueada temporalmente" });
+  }
 
   return next({
     ctx: {
@@ -33,6 +36,9 @@ export const adminProcedure = t.procedure.use(
 
     if (!ctx.user || ctx.user.role !== 'admin') {
       throw new TRPCError({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
+    }
+    if (ctx.user.isBlocked === 1) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "La cuenta administradora está bloqueada" });
     }
 
     return next({

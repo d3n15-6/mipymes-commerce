@@ -17,6 +17,7 @@ export default function Register() {
     address: "",
     city: "",
     country: "",
+    gender: undefined as "male" | "female" | "non_binary" | "prefer_not_to_say" | undefined,
   });
   const [sellerData, setSellerData] = useState({
     businessName: "",
@@ -124,6 +125,15 @@ export default function Register() {
                         placeholder="Paraguay"
                       />
                     </div>
+                  </div>
+                  <div>
+                    <Label htmlFor="buyer-gender">Género (opcional)</Label>
+                    <select id="buyer-gender" value={buyerData.gender || ""} onChange={(e) => setBuyerData({ ...buyerData, gender: (e.target.value || undefined) as typeof buyerData.gender })} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm">
+                      <option value="">Prefiero no indicarlo</option>
+                      <option value="male">Hombre</option>
+                      <option value="female">Mujer</option>
+                      <option value="non_binary">No binario</option>
+                    </select>
                   </div>
                   <Button
                     type="submit"
