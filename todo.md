@@ -65,3 +65,11 @@
 - [x] Permitir moderación solo a moderadores y superadministradores.
 - [x] Permitir gestión de niveles solo al superadministrador.
 - [x] Añadir interfaz de gestión, migración, pruebas, typecheck y build.
+
+## Mejoras futuras del dashboard y permisos
+
+- [ ] Añadir filtros por período y exportación CSV/PDF.
+- [ ] Crear alertas automáticas para tiendas con incumplimientos.
+- [ ] Añadir permisos personalizados por módulo.
+- [ ] Incorporar confirmación modal antes de cambiar niveles.
+- [ ] Incorporar permisos administrativos diferenciados por nivel dentro de las tiendas para las MiPyMEs.

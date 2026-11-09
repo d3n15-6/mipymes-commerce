@@ -164,6 +164,14 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 - [x] Añadir gestión visual de administradores y etiqueta de nivel en el dashboard.
 - [x] Aplicar migración `0007_colossal_vengeance.sql`, ejecutar 16 pruebas Vitest, typecheck y build.
 
+## Datos de demostración del Dashboard
+
+- [x] Añadir al checklist las mejoras futuras de filtros/exportación, alertas, permisos por módulo, confirmación modal y permisos por tienda.
+- [x] Completar las tablas faltantes `orders`, `orderItems` y `paymentGatewayConfigs` en la base activa para que las métricas puedan consultarse.
+- [x] Cargar cuatro tiendas demo con cuatro artículos cada una: Artesanías Ñandutí, Tecno Guaraní, Sabores del Paraguay y Moda Yvoty.
+- [x] Cargar compradores demo, órdenes completadas/pendientes/canceladas/reembolsadas, carritos abandonados, reseñas y eventos de visitas por dispositivo y género.
+- [x] Verificar agregados por tienda: Tecno Guaraní ₲1.015.000, Moda Yvoty ₲865.000, Artesanías Ñandutí ₲795.000 y Sabores del Paraguay ₲488.000 en ventas consideradas por el dashboard.
+
 - [ ] Configurar credenciales reales por vendedor y completar la integración de creación de pagos PagoPar.
 - [ ] Implementar integración real con API de PagoPar para generación de tokens y transacciones.
 - [ ] Crear webhook de confirmación de pago y página de confirmación exitosa/cancelada.
