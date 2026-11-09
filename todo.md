@@ -56,3 +56,12 @@
 - [x] Crear acceso protegido para administradores y vista responsive con gráfico Recharts y tablas administrativas.
 - [x] Añadir listado de usuarios/tiendas, controles de bloqueo y auditoría con actor, motivo, objetivo y fecha.
 - [x] Ejecutar migración, pruebas, typecheck/build, verificación del navegador, actualizar documentación y sincronizar GitHub.
+
+## Fase 17: Permisos administrativos diferenciados
+
+- [x] Añadir niveles persistentes `superadmin`, `moderator` y `analyst`.
+- [x] Proteger procedimientos tRPC con permisos por nivel.
+- [x] Mantener dashboard, métricas y auditoría en modo lectura para analistas.
+- [x] Permitir moderación solo a moderadores y superadministradores.
+- [x] Permitir gestión de niveles solo al superadministrador.
+- [x] Añadir interfaz de gestión, migración, pruebas, typecheck y build.

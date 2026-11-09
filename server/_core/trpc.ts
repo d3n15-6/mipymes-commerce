@@ -49,3 +49,15 @@ export const adminProcedure = t.procedure.use(
     });
   }),
 );
+
+export type AdminLevel = "superadmin" | "moderator" | "analyst";
+
+export const adminWithLevel = (allowedLevels: readonly AdminLevel[]) => adminProcedure.use(
+  t.middleware(async opts => {
+    const level = (opts.ctx.user?.adminLevel || "analyst") as AdminLevel;
+    if (!allowedLevels.includes(level)) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "No tienes permisos para esta acción" });
+    }
+    return opts.next();
+  }),
+);

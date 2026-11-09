@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `adminLevel` varchar(30) DEFAULT 'analyst' NOT NULL;

@@ -154,6 +154,16 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 - [x] Registrar auditoría de bloqueos/desbloqueos con administrador, objetivo, motivo y fecha; mostrarla dentro del panel.
 - [x] Aplicar migraciones `0005_tricky_photon.sql` y `0006_fluffy_vanisher.sql`, ejecutar 15 pruebas Vitest, typecheck, build y verificar la ruta protegida en navegador.
 
+## Fase 17: Permisos Administrativos Diferenciados
+
+- [x] Añadir `users.adminLevel` con niveles `superadmin`, `moderator` y `analyst`; el propietario se conserva como superadministrador.
+- [x] Crear middleware `adminWithLevel` para aplicar permisos en tRPC de forma centralizada.
+- [x] Permitir dashboard, listados y auditoría en modo lectura para los tres niveles.
+- [x] Permitir bloqueo/desbloqueo únicamente a superadministradores y moderadores.
+- [x] Permitir cambiar niveles administrativos únicamente a superadministradores.
+- [x] Añadir gestión visual de administradores y etiqueta de nivel en el dashboard.
+- [x] Aplicar migración `0007_colossal_vengeance.sql`, ejecutar 16 pruebas Vitest, typecheck y build.
+
 - [ ] Configurar credenciales reales por vendedor y completar la integración de creación de pagos PagoPar.
 - [ ] Implementar integración real con API de PagoPar para generación de tokens y transacciones.
 - [ ] Crear webhook de confirmación de pago y página de confirmación exitosa/cancelada.

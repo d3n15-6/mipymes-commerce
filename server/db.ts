@@ -55,9 +55,15 @@ export async function upsertUser(user: InsertUser): Promise<void> {
     if (user.role !== undefined) {
       values.role = user.role;
       updateSet.role = user.role;
+      if (user.role === "admin" && user.adminLevel === undefined) {
+        values.adminLevel = "superadmin";
+        updateSet.adminLevel = "superadmin";
+      }
     } else if (user.openId === ENV.ownerOpenId) {
       values.role = 'admin';
       updateSet.role = 'admin';
+      values.adminLevel = "superadmin";
+      updateSet.adminLevel = "superadmin";
     }
 
     if (!values.lastSignedIn) {
@@ -510,6 +516,21 @@ export async function getAdminModerationList() {
     db.execute(sql`SELECT aa.id, aa.action, aa.targetType, aa.targetId, aa.reason, aa.createdAt, u.name AS actorName FROM adminActions aa LEFT JOIN users u ON u.id = aa.actorId ORDER BY aa.createdAt DESC LIMIT 25`),
   ]);
   return { users: sqlRows(userResult), stores: sqlRows(storeResult), audit: sqlRows(auditResult) };
+}
+
+export async function getAdminUsers() {
+  const db = await getDb();
+  if (!db) return [];
+  const result = await db.execute(sql`SELECT id, name, email, adminLevel, isBlocked, lastSignedIn FROM users WHERE role = 'admin' ORDER BY name ASC`);
+  return sqlRows(result);
+}
+
+export async function setAdminLevel(targetId: number, adminLevel: "superadmin" | "moderator" | "analyst", actorId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  if (targetId === actorId && adminLevel !== "superadmin") throw new Error("No puedes reducir tu propio nivel");
+  await db.update(users).set({ role: "admin", adminLevel }).where(eq(users.id, targetId));
+  await db.insert(adminActions).values({ actorId, action: "set_level", targetType: "admin", targetId, reason: `Nivel asignado: ${adminLevel}` });
 }
 
 export async function setUserBlocked(userId: number, isBlocked: boolean, actorId: number, reason?: string) {

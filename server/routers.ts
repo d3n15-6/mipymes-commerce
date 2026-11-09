@@ -1,9 +1,9 @@
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { adminProcedure, publicProcedure, protectedProcedure, router } from "./_core/trpc";
+import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, createOrder, getOrderById, getOrdersByBuyer, getOrdersBySeller, updateOrderStatus, createOrderItem, getOrderItems, getSellerAnalytics, getAdminDashboard, getAdminModerationList, setUserBlocked, setSellerBlocked, createAnalyticsEvent } from "./db";
+import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, createOrder, getOrderById, getOrdersByBuyer, getOrdersBySeller, updateOrderStatus, createOrderItem, getOrderItems, getSellerAnalytics, getAdminDashboard, getAdminModerationList, getAdminUsers, setAdminLevel, setUserBlocked, setSellerBlocked, createAnalyticsEvent } from "./db";
 
 export const appRouter = router({
   system: systemRouter,
@@ -88,17 +88,24 @@ export const appRouter = router({
   admin: router({
     dashboard: adminProcedure.query(async () => getAdminDashboard()),
     moderation: adminProcedure.query(async () => getAdminModerationList()),
-    setUserBlocked: adminProcedure
+    administrators: adminWithLevel(["superadmin", "moderator", "analyst"]).query(async () => getAdminUsers()),
+    setUserBlocked: adminWithLevel(["superadmin", "moderator"])
       .input(z.object({ userId: z.number().int().positive(), isBlocked: z.boolean(), reason: z.string().max(500).optional() }))
       .mutation(async ({ ctx, input }) => {
         if (input.userId === ctx.user.id) throw new Error("You cannot block your own admin account");
         await setUserBlocked(input.userId, input.isBlocked, ctx.user.id, input.reason);
         return { success: true };
       }),
-    setSellerBlocked: adminProcedure
+    setSellerBlocked: adminWithLevel(["superadmin", "moderator"])
       .input(z.object({ sellerId: z.number().int().positive(), isBlocked: z.boolean(), reason: z.string().max(500).optional() }))
       .mutation(async ({ ctx, input }) => {
         await setSellerBlocked(input.sellerId, input.isBlocked, ctx.user.id, input.reason);
+        return { success: true };
+      }),
+    setAdminLevel: adminWithLevel(["superadmin"])
+      .input(z.object({ adminId: z.number().int().positive(), adminLevel: z.enum(["superadmin", "moderator", "analyst"]) }))
+      .mutation(async ({ ctx, input }) => {
+        await setAdminLevel(input.adminId, input.adminLevel, ctx.user.id);
         return { success: true };
       }),
   }),
