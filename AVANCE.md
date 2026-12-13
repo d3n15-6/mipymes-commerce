@@ -172,6 +172,18 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 - [x] Cargar compradores demo, órdenes completadas/pendientes/canceladas/reembolsadas, carritos abandonados, reseñas y eventos de visitas por dispositivo y género.
 - [x] Verificar agregados por tienda: Tecno Guaraní ₲1.015.000, Moda Yvoty ₲865.000, Artesanías Ñandutí ₲795.000 y Sabores del Paraguay ₲488.000 en ventas consideradas por el dashboard.
 
+## Fase 18: Analítica avanzada, alertas y permisos granulares
+
+- [x] Añadir filtro administrativo por 7, 30 y 90 días para ventas, órdenes, carritos, productos, visitas, dispositivos y género.
+- [x] Añadir exportación CSV y vista de impresión PDF respetando el permiso de exportación del administrador.
+- [x] Crear alertas automáticas por rating bajo, tienda bloqueada y tienda sin productos activos.
+- [x] Crear tablas `adminModulePermissions` y `storeAdminPermissions`, con índices únicos y mutaciones protegidas para el superadministrador.
+- [x] Integrar matrices visuales por módulo y por tienda en el panel administrativo.
+- [x] Añadir confirmación modal antes de modificar el nivel de otro administrador.
+- [x] Ampliar `admin.test.ts` con contratos, lectura de matrices y rechazos por nivel; validar 8 pruebas administrativas/analíticas.
+- [x] Registrar el manifiesto `client/public/manus-routes.json` y declarar `pnpm dev` como runtime administrado de Webdev.
+- [x] Typecheck, Preview HTTP y servidor administrado verificados; la migración `0008_complete_arachne.sql` se aplicó de forma no destructiva sobre las tablas de permisos existentes.
+
 - [ ] Configurar credenciales reales por vendedor y completar la integración de creación de pagos PagoPar.
 - [ ] Implementar integración real con API de PagoPar para generación de tokens y transacciones.
 - [ ] Crear webhook de confirmación de pago y página de confirmación exitosa/cancelada.

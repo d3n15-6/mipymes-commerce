@@ -1,4 +1,4 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -261,3 +261,36 @@ export const orderItems = mysqlTable("orderItems", {
 
 export type OrderItem = typeof orderItems.$inferSelect;
 export type InsertOrderItem = typeof orderItems.$inferInsert;
+
+/** Custom permissions that override the default administrative level per module. */
+export const adminModulePermissions = mysqlTable("adminModulePermissions", {
+  id: int("id").autoincrement().primaryKey(),
+  adminId: int("adminId").notNull(),
+  module: varchar("module", { length: 50 }).notNull(),
+  canView: int("canView").default(1).notNull(),
+  canManage: int("canManage").default(0).notNull(),
+  canExport: int("canExport").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => ({
+  adminModuleUnique: uniqueIndex("adminModulePermissions_admin_module_idx").on(table.adminId, table.module),
+}));
+
+export type AdminModulePermission = typeof adminModulePermissions.$inferSelect;
+export type InsertAdminModulePermission = typeof adminModulePermissions.$inferInsert;
+
+/** Store-level access grants for administrators managing MiPyME operations. */
+export const storeAdminPermissions = mysqlTable("storeAdminPermissions", {
+  id: int("id").autoincrement().primaryKey(),
+  adminId: int("adminId").notNull(),
+  sellerId: int("sellerId").notNull(),
+  canView: int("canView").default(1).notNull(),
+  canManage: int("canManage").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => ({
+  adminStoreUnique: uniqueIndex("storeAdminPermissions_admin_store_idx").on(table.adminId, table.sellerId),
+}));
+
+export type StoreAdminPermission = typeof storeAdminPermissions.$inferSelect;
+export type InsertStoreAdminPermission = typeof storeAdminPermissions.$inferInsert;

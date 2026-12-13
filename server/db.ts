@@ -1,9 +1,13 @@
 import { eq, and, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem } from "../drizzle/schema";
+import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, adminModulePermissions, storeAdminPermissions } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
+
+export const ADMIN_MODULES = ["dashboard", "moderation", "analytics", "administrators", "exports"] as const;
+export type AdminModule = (typeof ADMIN_MODULES)[number];
+export type AdminPermissionCapability = "canView" | "canManage" | "canExport";
 
 // Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb() {
@@ -516,6 +520,135 @@ export async function getAdminModerationList() {
     db.execute(sql`SELECT aa.id, aa.action, aa.targetType, aa.targetId, aa.reason, aa.createdAt, u.name AS actorName FROM adminActions aa LEFT JOIN users u ON u.id = aa.actorId ORDER BY aa.createdAt DESC LIMIT 25`),
   ]);
   return { users: sqlRows(userResult), stores: sqlRows(storeResult), audit: sqlRows(auditResult) };
+}
+
+export async function getAdminDashboardForPeriod(days: 7 | 30 | 90 = 30) {
+  const db = await getDb();
+  if (!db) return getAdminDashboard();
+
+  const period = sql.raw(String(days));
+  const orderFilter = sql` AND o.createdAt >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY)`;
+  const cartFilter = sql` AND ci.updatedAt >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY)`;
+  const eventFilter = sql` AND ae.createdAt >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY)`;
+  const [summaryResult, abandonedResult, salesResult, productsResult, ratedResult, purchasedResult, visitedResult, devicesResult, gendersResult] = await Promise.all([
+    db.execute(sql`SELECT
+      COALESCE((SELECT SUM(CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN o.totalAmount ELSE 0 END) FROM orders o WHERE 1 = 1 ${orderFilter}), 0) AS sales,
+      (SELECT COUNT(*) FROM orders o WHERE 1 = 1 ${orderFilter}) AS orders,
+      (SELECT COUNT(*) FROM cartItems ci WHERE 1 = 1 ${cartFilter}) AS abandonedCarts,
+      (SELECT COUNT(*) FROM users) AS users,
+      (SELECT COUNT(*) FROM users WHERE role = 'seller') AS sellers,
+      (SELECT COUNT(*) FROM users WHERE isBlocked = 1) + (SELECT COUNT(*) FROM sellerProfiles WHERE isBlocked = 1) AS blocked`),
+    db.execute(sql`SELECT sp.userId AS sellerId, sp.businessName AS name, COUNT(ci.id) AS carts
+      FROM cartItems ci INNER JOIN products p ON p.id = ci.productId INNER JOIN sellerProfiles sp ON sp.userId = p.sellerId
+      WHERE 1 = 1 ${cartFilter}
+      GROUP BY sp.userId, sp.businessName ORDER BY carts DESC LIMIT 10`),
+    db.execute(sql`SELECT sp.userId AS sellerId, sp.businessName AS name,
+      COALESCE(SUM(CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN o.totalAmount ELSE 0 END), 0) AS sales,
+      COUNT(DISTINCT CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN o.id END) AS orders
+      FROM sellerProfiles sp LEFT JOIN orders o ON o.sellerId = sp.userId ${orderFilter}
+      GROUP BY sp.userId, sp.businessName ORDER BY sales DESC LIMIT 10`),
+    db.execute(sql`SELECT p.id, p.name, sp.businessName AS store,
+      COALESCE(SUM(CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN oi.quantity ELSE 0 END), 0) AS units
+      FROM orderItems oi INNER JOIN products p ON p.id = oi.productId INNER JOIN orders o ON o.id = oi.orderId INNER JOIN sellerProfiles sp ON sp.userId = p.sellerId
+      WHERE 1 = 1 ${orderFilter}
+      GROUP BY p.id, p.name, sp.businessName ORDER BY units DESC LIMIT 10`),
+    db.execute(sql`SELECT userId AS sellerId, businessName AS name, rating / 10 AS rating, totalReviews AS reviews
+      FROM sellerProfiles WHERE isBlocked = 0 ORDER BY rating DESC, totalReviews DESC LIMIT 10`),
+    db.execute(sql`SELECT sp.userId AS sellerId, sp.businessName AS name,
+      COALESCE(SUM(CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN oi.quantity ELSE 0 END), 0) AS units
+      FROM sellerProfiles sp LEFT JOIN products p ON p.sellerId = sp.userId LEFT JOIN orderItems oi ON oi.productId = p.id LEFT JOIN orders o ON o.id = oi.orderId ${orderFilter}
+      GROUP BY sp.userId, sp.businessName ORDER BY units DESC LIMIT 10`),
+    db.execute(sql`SELECT sp.userId AS sellerId, sp.businessName AS name, COUNT(ae.id) AS visits
+      FROM analyticsEvents ae INNER JOIN sellerProfiles sp ON sp.userId = ae.sellerId
+      WHERE ae.eventType = 'store_view' ${eventFilter} GROUP BY sp.userId, sp.businessName ORDER BY visits DESC LIMIT 10`),
+    db.execute(sql`SELECT COALESCE(ae.deviceType, 'unknown') AS device, COUNT(*) AS count FROM analyticsEvents ae WHERE 1 = 1 ${eventFilter} GROUP BY ae.deviceType ORDER BY count DESC`),
+    db.execute(sql`SELECT COALESCE(ae.gender, 'unknown') AS gender, COUNT(*) AS count FROM analyticsEvents ae WHERE (ae.gender IS NOT NULL OR ae.eventType = 'page_view') ${eventFilter} GROUP BY ae.gender ORDER BY count DESC`),
+  ]);
+
+  const summary = sqlRows(summaryResult)[0] ?? {};
+  const mapRows = (result: unknown, fields: Record<string, string>) => sqlRows(result).map(row => Object.fromEntries(Object.entries(fields).map(([key, source]) => [key, typeof row[source] === "number" ? row[source] : Number(row[source] ?? 0) || String(row[source] ?? "")])));
+  return {
+    period: days,
+    summary: { sales: Number(summary.sales ?? 0), orders: Number(summary.orders ?? 0), abandonedCarts: Number(summary.abandonedCarts ?? 0), users: Number(summary.users ?? 0), sellers: Number(summary.sellers ?? 0), blocked: Number(summary.blocked ?? 0) },
+    abandonedCartsByStore: mapRows(abandonedResult, { sellerId: "sellerId", name: "name", carts: "carts" }),
+    salesByStore: mapRows(salesResult, { sellerId: "sellerId", name: "name", sales: "sales", orders: "orders" }),
+    topProducts: mapRows(productsResult, { id: "id", name: "name", store: "store", units: "units" }),
+    topRatedStores: mapRows(ratedResult, { sellerId: "sellerId", name: "name", rating: "rating", reviews: "reviews" }),
+    mostPurchasedStores: mapRows(purchasedResult, { sellerId: "sellerId", name: "name", units: "units" }),
+    mostVisitedStores: mapRows(visitedResult, { sellerId: "sellerId", name: "name", visits: "visits" }),
+    devices: mapRows(devicesResult, { device: "device", count: "count" }),
+    genders: mapRows(gendersResult, { gender: "gender", count: "count" }),
+  };
+}
+
+export async function getAdminAlerts() {
+  const db = await getDb();
+  if (!db) return [];
+  const result = await db.execute(sql`SELECT sellerId, name, alertType, severity, detail, metric
+    FROM (
+      SELECT sp.userId AS sellerId, sp.businessName AS name, 'low_rating' AS alertType, 'high' AS severity,
+        CONCAT('Calificación de ', ROUND(sp.rating / 10, 1), ' / 5 con ', sp.totalReviews, ' reseñas') AS detail,
+        sp.rating / 10 AS metric
+      FROM sellerProfiles sp WHERE sp.isBlocked = 0 AND sp.totalReviews > 0 AND sp.rating < 35
+      UNION ALL
+      SELECT sp.userId, sp.businessName, 'blocked_store', 'high', 'La tienda está bloqueada por moderación', 0
+      FROM sellerProfiles sp WHERE sp.isBlocked = 1
+      UNION ALL
+      SELECT sp.userId, sp.businessName, 'no_products', 'medium', 'La tienda no tiene productos activos publicados', 0
+      FROM sellerProfiles sp LEFT JOIN products p ON p.sellerId = sp.userId AND p.isActive = 1
+      WHERE sp.isBlocked = 0 GROUP BY sp.userId, sp.businessName HAVING COUNT(p.id) = 0
+    ) alerts ORDER BY severity ASC, name ASC LIMIT 50`);
+  return sqlRows(result).map(row => ({ sellerId: Number(row.sellerId), name: String(row.name ?? "Tienda"), alertType: String(row.alertType), severity: String(row.severity), detail: String(row.detail), metric: Number(row.metric ?? 0) }));
+}
+
+const moduleDefaults: Record<AdminModule, Record<AdminPermissionCapability, boolean>> = {
+  dashboard: { canView: true, canManage: false, canExport: true },
+  moderation: { canView: true, canManage: false, canExport: false },
+  analytics: { canView: true, canManage: false, canExport: true },
+  administrators: { canView: false, canManage: false, canExport: false },
+  exports: { canView: false, canManage: false, canExport: true },
+};
+
+export async function getAdminPermissionMatrix(adminId: number, adminLevel: "superadmin" | "moderator" | "analyst") {
+  const db = await getDb();
+  if (!db) return { modules: [], stores: [] };
+  const [moduleResult, storeResult] = await Promise.all([
+    db.execute(sql`SELECT module, canView, canManage, canExport FROM adminModulePermissions WHERE adminId = ${adminId}`),
+    db.execute(sql`SELECT sp.userId AS sellerId, sp.businessName AS name,
+      COALESCE(sap.canView, 0) AS canView, COALESCE(sap.canManage, 0) AS canManage
+      FROM sellerProfiles sp LEFT JOIN storeAdminPermissions sap ON sap.sellerId = sp.userId AND sap.adminId = ${adminId}
+      WHERE sp.isBlocked = 0 ORDER BY sp.businessName ASC LIMIT 100`),
+  ]);
+  const overrides = new Map(sqlRows(moduleResult).map(row => [String(row.module), row]));
+  const levelDefaults: Record<AdminModule, Record<AdminPermissionCapability, boolean>> = {
+    dashboard: { ...moduleDefaults.dashboard },
+    moderation: { canView: true, canManage: adminLevel !== "analyst", canExport: false },
+    analytics: { canView: true, canManage: false, canExport: adminLevel !== "analyst" },
+    administrators: { canView: adminLevel === "superadmin", canManage: adminLevel === "superadmin", canExport: false },
+    exports: { canView: adminLevel !== "analyst", canManage: false, canExport: adminLevel !== "analyst" },
+  };
+  return {
+    modules: ADMIN_MODULES.map(module => {
+      const override = overrides.get(module);
+      const defaults = levelDefaults[module];
+      return { module, canView: Number(override?.canView ?? (defaults.canView ? 1 : 0)) === 1, canManage: Number(override?.canManage ?? (defaults.canManage ? 1 : 0)) === 1, canExport: Number(override?.canExport ?? (defaults.canExport ? 1 : 0)) === 1 };
+    }),
+    stores: sqlRows(storeResult).map(row => ({ sellerId: Number(row.sellerId), name: String(row.name ?? "Tienda"), canView: Number(row.canView) === 1, canManage: Number(row.canManage) === 1 })),
+  };
+}
+
+export async function setAdminModulePermission(adminId: number, module: AdminModule, permissions: { canView: boolean; canManage: boolean; canExport: boolean }, actorId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.execute(sql`INSERT INTO adminModulePermissions (adminId, module, canView, canManage, canExport) VALUES (${adminId}, ${module}, ${permissions.canView ? 1 : 0}, ${permissions.canManage ? 1 : 0}, ${permissions.canExport ? 1 : 0}) ON DUPLICATE KEY UPDATE canView = VALUES(canView), canManage = VALUES(canManage), canExport = VALUES(canExport), updatedAt = CURRENT_TIMESTAMP`);
+  await db.insert(adminActions).values({ actorId, action: "set_module_permission", targetType: "admin", targetId: adminId, reason: `Módulo ${module}: ${JSON.stringify(permissions)}` });
+}
+
+export async function setStoreAdminPermission(adminId: number, sellerId: number, permissions: { canView: boolean; canManage: boolean }, actorId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.execute(sql`INSERT INTO storeAdminPermissions (adminId, sellerId, canView, canManage) VALUES (${adminId}, ${sellerId}, ${permissions.canView ? 1 : 0}, ${permissions.canManage ? 1 : 0}) ON DUPLICATE KEY UPDATE canView = VALUES(canView), canManage = VALUES(canManage), updatedAt = CURRENT_TIMESTAMP`);
+  await db.insert(adminActions).values({ actorId, action: "set_store_permission", targetType: "store", targetId: sellerId, reason: `Administrador #${adminId}: ${JSON.stringify(permissions)}` });
 }
 
 export async function getAdminUsers() {

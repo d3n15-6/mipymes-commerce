@@ -68,8 +68,15 @@
 
 ## Mejoras futuras del dashboard y permisos
 
-- [ ] Añadir filtros por período y exportación CSV/PDF.
-- [ ] Crear alertas automáticas para tiendas con incumplimientos.
-- [ ] Añadir permisos personalizados por módulo.
-- [ ] Incorporar confirmación modal antes de cambiar niveles.
-- [ ] Incorporar permisos administrativos diferenciados por nivel dentro de las tiendas para las MiPyMEs.
+- [x] Añadir filtros por período de 7, 30 y 90 días; exportar resumen a CSV y vista imprimible para PDF.
+- [x] Crear alertas automáticas por rating bajo, tienda bloqueada y ausencia de productos activos.
+- [x] Añadir permisos personalizados por módulo con capacidades de ver, gestionar y exportar.
+- [x] Incorporar confirmación modal antes de cambiar niveles administrativos.
+- [x] Incorporar permisos administrativos por tienda con capacidades de ver y gestionar.
+- [x] Añadir migración no destructiva `0008_complete_arachne.sql`, pruebas administrativas y verificación del Preview.
+
+## Próxima fase sugerida
+
+- [ ] Aplicar la misma matriz granular a cada procedimiento operativo de moderación y gestión de catálogo.
+- [ ] Diseñar la integración real de PagoPar con credenciales por vendedor y webhook de confirmación.
+- [ ] Añadir notificaciones persistentes cuando una alerta de cumplimiento cambie de estado.

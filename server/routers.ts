@@ -3,7 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, createOrder, getOrderById, getOrdersByBuyer, getOrdersBySeller, updateOrderStatus, createOrderItem, getOrderItems, getSellerAnalytics, getAdminDashboard, getAdminModerationList, getAdminUsers, setAdminLevel, setUserBlocked, setSellerBlocked, createAnalyticsEvent } from "./db";
+import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, createOrder, getOrderById, getOrdersByBuyer, getOrdersBySeller, updateOrderStatus, createOrderItem, getOrderItems, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, ADMIN_MODULES } from "./db";
 
 export const appRouter = router({
   system: systemRouter,
@@ -86,9 +86,13 @@ export const appRouter = router({
       }),
   }),
   admin: router({
-    dashboard: adminProcedure.query(async () => getAdminDashboard()),
+    dashboard: adminProcedure.input(z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30) }).optional()).query(async ({ input }) => input?.days === 30 ? getAdminDashboard() : getAdminDashboardForPeriod(input?.days ?? 30)),
     moderation: adminProcedure.query(async () => getAdminModerationList()),
+    alerts: adminProcedure.query(async () => getAdminAlerts()),
     administrators: adminWithLevel(["superadmin", "moderator", "analyst"]).query(async () => getAdminUsers()),
+    permissions: adminWithLevel(["superadmin", "moderator", "analyst"])
+      .input(z.object({ adminId: z.number().int().positive().optional() }).optional())
+      .query(async ({ ctx, input }) => getAdminPermissionMatrix(input?.adminId ?? ctx.user.id, ctx.user.adminLevel as "superadmin" | "moderator" | "analyst")),
     setUserBlocked: adminWithLevel(["superadmin", "moderator"])
       .input(z.object({ userId: z.number().int().positive(), isBlocked: z.boolean(), reason: z.string().max(500).optional() }))
       .mutation(async ({ ctx, input }) => {
@@ -106,6 +110,18 @@ export const appRouter = router({
       .input(z.object({ adminId: z.number().int().positive(), adminLevel: z.enum(["superadmin", "moderator", "analyst"]) }))
       .mutation(async ({ ctx, input }) => {
         await setAdminLevel(input.adminId, input.adminLevel, ctx.user.id);
+        return { success: true };
+      }),
+    setModulePermission: adminWithLevel(["superadmin"])
+      .input(z.object({ adminId: z.number().int().positive(), module: z.enum(ADMIN_MODULES), canView: z.boolean(), canManage: z.boolean(), canExport: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        await setAdminModulePermission(input.adminId, input.module, { canView: input.canView, canManage: input.canManage, canExport: input.canExport }, ctx.user.id);
+        return { success: true };
+      }),
+    setStorePermission: adminWithLevel(["superadmin"])
+      .input(z.object({ adminId: z.number().int().positive(), sellerId: z.number().int().positive(), canView: z.boolean(), canManage: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        await setStoreAdminPermission(input.adminId, input.sellerId, { canView: input.canView, canManage: input.canManage }, ctx.user.id);
         return { success: true };
       }),
   }),
