@@ -192,3 +192,17 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 - [ ] Implementar notificaciones por correo para confirmación de órdenes.
 - [ ] Crear sistema de mensajería entre compradores y vendedores.
 - [x] Implementar panel de análisis para vendedores con estadísticas de ventas.
+
+## Fase futura: Agente IA omnicanal por MiPyME
+
+Esta fase queda planificada, no implementada. La arquitectura recomendada es n8n como orquestador por tienda, conectado a los webhooks/API de MiPyMEs Market y a un agente con herramientas restringidas al vendedor correspondiente. Para llamadas entrantes se requerirá además un proveedor de telefonía con audio bidireccional en tiempo real; n8n coordinará el flujo, pero no sustituirá por sí solo la capa de telefonía ni WebSocket.
+
+- [ ] Configurar activación multi-tenant y credenciales aisladas por vendedor.
+- [ ] Sincronizar catálogo, stock, precios, pedidos y FAQ con el agente de cada tienda.
+- [ ] Añadir chat web y canales externos definidos por cada vendedor.
+- [ ] Incorporar agente de voz para llamadas entrantes con español, portugués, inglés y detección/cambio de idioma.
+- [ ] Añadir memoria de conversación por cliente/tienda y herramientas con alcance por `sellerId`.
+- [ ] Escalar a vendedor real cuando falte información, exista una solicitud sensible o el cliente lo pida.
+- [ ] Entregar al vendedor resumen, idioma, intención, productos, datos de contacto y contexto para continuar.
+- [ ] Persistir consentimiento, transcripción, resumen, auditoría y retención con controles de privacidad.
+- [ ] Medir calidad, latencia, costo, conversiones recuperadas y tasa de transferencia humana antes de activarlo globalmente.

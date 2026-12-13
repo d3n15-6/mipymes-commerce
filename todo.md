@@ -80,3 +80,19 @@
 - [ ] Aplicar la misma matriz granular a cada procedimiento operativo de moderación y gestión de catálogo.
 - [ ] Diseñar la integración real de PagoPar con credenciales por vendedor y webhook de confirmación.
 - [ ] Añadir notificaciones persistentes cuando una alerta de cumplimiento cambie de estado.
+
+## Fase futura: Agente IA omnicanal por tienda con n8n
+
+- [ ] Definir el modelo multi-tenant: cada vendedor activa/desactiva su agente y conecta su propio canal y credenciales sin exponer secretos a otras tiendas.
+- [ ] Integrar MiPyMEs Market con n8n mediante webhooks/API para sincronizar catálogo, stock, precios, horarios, pedidos y preguntas frecuentes de cada tienda.
+- [ ] Crear un agente conversacional con herramientas limitadas al `sellerId` correcto, memoria por cliente/tienda y respuestas basadas en datos reales del marketplace.
+- [ ] Añadir atención por chat web y, como segunda vía, WhatsApp u otro canal definido por el vendedor.
+- [ ] Implementar voz entrante con proveedor de telefonía y audio bidireccional en tiempo real; evaluar Twilio Media Streams/Conversation Relay u otra alternativa compatible con Paraguay.
+- [ ] Detectar automáticamente español, portugués, inglés y otros idiomas prioritarios; responder en el idioma del cliente y permitir cambio de idioma durante la conversación.
+- [ ] Diseñar reglas de seguridad: el agente no inventa stock, precios, tiempos de entrega, descuentos ni estados de pago; debe consultar herramientas antes de confirmar.
+- [ ] Definir umbrales de confianza y rutas de escalamiento: desconocimiento, reclamo, negociación, pago, datos sensibles o solicitud explícita del cliente pasan a una persona.
+- [ ] Enviar al vendedor una notificación con resumen, idioma, intención, productos involucrados, datos de contacto y conversación relevante; permitir que retome el chat o la llamada.
+- [ ] Permitir que el vendedor cierre el caso y devuelva el control al agente con contexto actualizado.
+- [ ] Persistir consentimiento, transcripción, resumen, auditoría y política de retención; informar al cliente cuando habla con IA y cumplir privacidad/telemarketing.
+- [ ] Añadir límites de costo, horarios de atención, fallback fuera de horario, métricas de ventas recuperadas y pruebas de calidad multilingüe.
+- [ ] Probar con escenarios de catálogo, pedido, stock, devolución, reclamo y transferencia humana antes de habilitarlo para vendedores reales.
