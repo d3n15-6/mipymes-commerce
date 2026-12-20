@@ -73,6 +73,26 @@ export const sellerProfiles = mysqlTable("sellerProfiles", {
 export type SellerProfile = typeof sellerProfiles.$inferSelect;
 export type InsertSellerProfile = typeof sellerProfiles.$inferInsert;
 
+/** Operational checkout and delivery rules configured independently by each seller. */
+export const sellerStoreSettings = mysqlTable("sellerStoreSettings", {
+  id: int("id").autoincrement().primaryKey(),
+  sellerId: int("sellerId").notNull().unique(),
+  currency: varchar("currency", { length: 10 }).default("PYG").notNull(),
+  minimumOrderAmount: int("minimumOrderAmount").default(0).notNull(),
+  shippingCost: int("shippingCost").default(0).notNull(),
+  freeShippingThreshold: int("freeShippingThreshold").default(0).notNull(),
+  deliveryEnabled: int("deliveryEnabled").default(1).notNull(),
+  businessHours: varchar("businessHours", { length: 255 }),
+  whatsapp: varchar("whatsapp", { length: 30 }),
+  paymentMethods: varchar("paymentMethods", { length: 255 }).default("transferencia").notNull(),
+  paymentAlias: varchar("paymentAlias", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type SellerStoreSettings = typeof sellerStoreSettings.$inferSelect;
+export type InsertSellerStoreSettings = typeof sellerStoreSettings.$inferInsert;
+
 /** Lightweight behavioral telemetry used for marketplace-level insights. */
 export const analyticsEvents = mysqlTable("analyticsEvents", {
   id: int("id").autoincrement().primaryKey(),
@@ -122,8 +142,10 @@ export const products = mysqlTable("products", {
   id: int("id").autoincrement().primaryKey(),
   sellerId: int("sellerId").notNull(),
   categoryId: int("categoryId").notNull(),
+  sku: varchar("sku", { length: 100 }),
   name: varchar("name", { length: 255 }).notNull(),
   description: text("description"),
+  unit: varchar("unit", { length: 50 }).default("unidad").notNull(),
   price: int("price").notNull(),
   stock: int("stock").default(0),
   imageUrl: text("imageUrl"),
@@ -232,6 +254,8 @@ export const orders = mysqlTable("orders", {
   id: int("id").autoincrement().primaryKey(),
   buyerId: int("buyerId").notNull(),
   sellerId: int("sellerId").notNull(),
+  idempotencyKey: varchar("idempotencyKey", { length: 128 }).notNull().unique(),
+  subtotal: int("subtotal").notNull(),
   totalAmount: int("totalAmount").notNull(),
   status: varchar("status", { length: 50 }).default("pending"),
   paymentGateway: varchar("paymentGateway", { length: 50 }),
@@ -239,6 +263,9 @@ export const orders = mysqlTable("orders", {
   pagoparTransactionHash: varchar("pagoparTransactionHash", { length: 255 }),
   discount: int("discount").default(0),
   shipping: int("shipping").default(0),
+  deliveryAddress: text("deliveryAddress"),
+  phone: varchar("phone", { length: 30 }),
+  paymentMethod: varchar("paymentMethod", { length: 80 }),
   notes: text("notes"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
@@ -261,6 +288,34 @@ export const orderItems = mysqlTable("orderItems", {
 
 export type OrderItem = typeof orderItems.$inferSelect;
 export type InsertOrderItem = typeof orderItems.$inferInsert;
+
+/** Immutable order transition log used for authorization and operational auditing. */
+export const orderStatusHistory = mysqlTable("orderStatusHistory", {
+  id: int("id").autoincrement().primaryKey(),
+  orderId: int("orderId").notNull(),
+  fromStatus: varchar("fromStatus", { length: 50 }),
+  toStatus: varchar("toStatus", { length: 50 }).notNull(),
+  actorId: int("actorId").notNull(),
+  note: text("note"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type OrderStatusHistory = typeof orderStatusHistory.$inferSelect;
+export type InsertOrderStatusHistory = typeof orderStatusHistory.$inferInsert;
+
+/** Stock ledger. A unique operation key makes reservation/release idempotent. */
+export const inventoryMovements = mysqlTable("inventoryMovements", {
+  id: int("id").autoincrement().primaryKey(),
+  productId: int("productId").notNull(),
+  orderId: int("orderId"),
+  movementType: varchar("movementType", { length: 30 }).notNull(),
+  quantity: int("quantity").notNull(),
+  operationKey: varchar("operationKey", { length: 160 }).notNull().unique(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type InventoryMovement = typeof inventoryMovements.$inferSelect;
+export type InsertInventoryMovement = typeof inventoryMovements.$inferInsert;
 
 /** Custom permissions that override the default administrative level per module. */
 export const adminModulePermissions = mysqlTable("adminModulePermissions", {

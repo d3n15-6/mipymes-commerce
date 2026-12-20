@@ -1,6 +1,6 @@
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, gte, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, adminModulePermissions, storeAdminPermissions } from "../drizzle/schema";
+import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -255,7 +255,17 @@ export async function updateProduct(productId: number, data: Partial<InsertProdu
 export async function getCartItems(buyerId: number) {
   const db = await getDb();
   if (!db) return [];
-  return await db.select().from(cartItems).where(eq(cartItems.buyerId, buyerId));
+  return await db.select({
+    id: cartItems.id,
+    productId: products.id,
+    quantity: cartItems.quantity,
+    name: products.name,
+    description: products.description,
+    price: products.price,
+    stock: products.stock,
+    imageUrl: products.imageUrl,
+    sellerId: products.sellerId,
+  }).from(cartItems).innerJoin(products, eq(cartItems.productId, products.id)).where(eq(cartItems.buyerId, buyerId));
 }
 
 export async function addToCart(buyerId: number, productId: number, quantity: number = 1) {
@@ -268,6 +278,25 @@ export async function updateCartItem(cartItemId: number, quantity: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   await db.update(cartItems).set({ quantity }).where(eq(cartItems.id, cartItemId));
+}
+
+export async function getSellerStoreSettings(sellerId: number): Promise<SellerStoreSettings | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db.select().from(sellerStoreSettings).where(eq(sellerStoreSettings.sellerId, sellerId)).limit(1);
+  return result[0] ?? null;
+}
+
+export async function saveSellerStoreSettings(sellerId: number, data: Partial<Omit<SellerStoreSettings, "id" | "sellerId" | "createdAt" | "updatedAt">>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const existing = await getSellerStoreSettings(sellerId);
+  if (existing) {
+    await db.update(sellerStoreSettings).set(data).where(eq(sellerStoreSettings.sellerId, sellerId));
+  } else {
+    await db.insert(sellerStoreSettings).values({ sellerId, ...data });
+  }
+  return getSellerStoreSettings(sellerId);
 }
 
 export async function removeFromCart(cartItemId: number) {
@@ -356,6 +385,74 @@ export async function getOrderItems(orderId: number) {
   const db = await getDb();
   if (!db) return [];
   return await db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
+}
+
+export type SecureOrderItemInput = { productId: number; quantity: number };
+
+export async function createSecureOrder(input: {
+  buyerId: number;
+  sellerId: number;
+  idempotencyKey: string;
+  items: SecureOrderItemInput[];
+  deliveryAddress: string;
+  phone: string;
+  paymentMethod: string;
+  notes?: string;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const uniqueItems = new Map<number, number>();
+  for (const item of input.items) uniqueItems.set(item.productId, (uniqueItems.get(item.productId) ?? 0) + item.quantity);
+  const productIds = Array.from(uniqueItems.keys());
+  const settings = await getSellerStoreSettings(input.sellerId);
+  const config = settings ?? { minimumOrderAmount: 0, shippingCost: 0, freeShippingThreshold: 0, deliveryEnabled: 1, paymentMethods: "transferencia" };
+
+  return db.transaction(async (tx) => {
+    const existing = await tx.select().from(orders).where(eq(orders.idempotencyKey, input.idempotencyKey)).limit(1);
+    if (existing[0]) return { order: existing[0], created: false };
+
+    const rows = await tx.select().from(products).where(inArray(products.id, productIds));
+    if (rows.length !== productIds.length) throw new Error("Uno o más productos no existen");
+    if (rows.some(product => product.sellerId !== input.sellerId || product.isActive !== 1)) throw new Error("El catálogo cambió; revisa los productos seleccionados");
+
+    const allowedPayments = String(config.paymentMethods ?? "transferencia").split(",").map(value => value.trim()).filter(Boolean);
+    if (!allowedPayments.includes(input.paymentMethod)) throw new Error("Método de pago no disponible para esta tienda");
+    if (!input.deliveryAddress.trim() || !input.phone.trim()) throw new Error("Dirección y teléfono son obligatorios");
+
+    const lineItems = rows.map(product => {
+      const quantity = uniqueItems.get(product.id) ?? 0;
+      if (quantity <= 0 || (product.stock ?? 0) < quantity) throw new Error(`Stock insuficiente para ${product.name}`);
+      return { product, quantity, lineTotal: product.price * quantity };
+    });
+    const subtotal = lineItems.reduce((total, item) => total + item.lineTotal, 0);
+    if (subtotal < Number(config.minimumOrderAmount ?? 0)) throw new Error("El pedido no alcanza el mínimo de compra");
+    const shipping = config.deliveryEnabled === 0 || (Number(config.freeShippingThreshold ?? 0) > 0 && subtotal >= Number(config.freeShippingThreshold)) ? 0 : Number(config.shippingCost ?? 0);
+
+    const orderResult = await tx.insert(orders).values({
+      buyerId: input.buyerId,
+      sellerId: input.sellerId,
+      idempotencyKey: input.idempotencyKey,
+      subtotal,
+      totalAmount: subtotal + shipping,
+      status: "pending",
+      discount: 0,
+      shipping,
+      deliveryAddress: input.deliveryAddress.trim(),
+      phone: input.phone.trim(),
+      paymentMethod: input.paymentMethod,
+      notes: input.notes?.trim() || null,
+    });
+    const orderId = Number((orderResult as any).insertId);
+    for (const item of lineItems) {
+      const updated = await tx.update(products).set({ stock: sql`${products.stock} - ${item.quantity}` }).where(and(eq(products.id, item.product.id), gte(products.stock, item.quantity)));
+      if ((updated as { affectedRows?: number }).affectedRows !== 1) throw new Error(`Stock insuficiente para ${item.product.name}`);
+      await tx.insert(orderItems).values({ orderId, productId: item.product.id, quantity: item.quantity, priceAtPurchase: item.product.price });
+      await tx.insert(inventoryMovements).values({ productId: item.product.id, orderId, movementType: "sale", quantity: -item.quantity, operationKey: `order:${input.idempotencyKey}:product:${item.product.id}` });
+    }
+    await tx.insert(orderStatusHistory).values({ orderId, fromStatus: null, toStatus: "pending", actorId: input.buyerId, note: "Orden creada" });
+    const created = await tx.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+    return { order: created[0], created: true };
+  });
 }
 
 // Seller analytics queries. The sellerId is always supplied by the protected

@@ -5,120 +5,179 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 ## Funcionalidades Requeridas:
 
 - [x] Página de inicio con banner hero, categorías destacadas, productos/negocios en oferta y sección de MiPyMEs destacadas.
+
 - [x] Catálogo de productos y negocios con búsqueda, filtros por categoría, precio y ubicación, y vistas en grilla y lista.
+
 - [x] Ficha de producto/negocio con galería de imágenes, descripción, datos del vendedor, ubicación y botón de contacto.
+
 - [x] Registro e inicio de sesión diferenciado para compradores y vendedores/MiPyMEs.
+
 - [x] Panel de vendedor/MiPyME para publicar, editar y gestionar productos o anuncios propios.
+
 - [x] Carrito de compras con flujo de checkout básico.
+
 - [x] Directorio de tiendas/negocios MiPyME con perfil de empresa, logo y listado de productos.
+
 - [x] Sistema de valoraciones y reseñas de productos y vendedores.
+
 - [x] Wishlist / lista de favoritos para compradores.
+
 - [x] Diseño responsivo mobile-first con navegación superior, megamenú de categorías y footer con enlaces e información relevante.
 
 ## Configuración Inicial
 
 - [x] Integración con repositorio GitHub y archivos de seguimiento (AVANCE.md, todo.md).
+
 - [x] Fase 12 sincronizada con `https://github.com/d3n15-6/mipymes-commerce`.
 
 ## Fase 1: Autenticación y Perfiles de Usuario
 
 - [x] Extender esquema de base de datos con tablas de perfiles de comprador y vendedor.
+
 - [x] Crear procedimientos tRPC para registro y gestión de perfiles diferenciados.
+
 - [x] Implementar página de registro con formularios separados para compradores y vendedores.
 
 ## Fase 2: Página de Inicio y Navegación Principal
 
 - [x] Crear componente de navegación con megamenú de categorías.
+
 - [x] Crear componente de footer con enlaces e información.
+
 - [x] Implementar página de inicio con banner hero, categorías destacadas y productos en oferta.
 
 ## Fase 3: Catálogo de Productos y Negocios
 
 - [x] Extender esquema de base de datos con tablas de productos, categorías, reseñas y carrito.
+
 - [x] Crear funciones de consulta para productos, categorías y carrito.
+
 - [x] Implementar página de catálogo con búsqueda, filtros y vistas en grilla y lista.
 
 ## Fase 4: Ficha de Producto y Negocio
 
 - [x] Crear página de detalle de producto con galería de imágenes.
+
 - [x] Implementar descripción completa, datos del vendedor y ubicación.
+
 - [x] Agregar botón de contacto y sistema de reseñas.
 
 ## Fase 5: Directorio de Tiendas MiPyME
 
 - [x] Crear página de directorio de tiendas con búsqueda y filtros.
+
 - [x] Implementar perfiles de empresa con información de contacto.
+
 - [x] Agregar calificaciones y cantidad de productos por tienda.
 
 ## Fase 6: Panel de Vendedor
 
 - [x] Crear panel de vendedor con estadísticas de tienda.
+
 - [x] Implementar funcionalidad para publicar y gestionar productos.
+
 - [x] Agregar configuración de tienda y visualización de órdenes.
 
 ## Fase 7: Carrito de Compras
 
 - [x] Implementar página de carrito con gestión de cantidades.
+
 - [x] Agregar sistema de códigos de descuento.
+
 - [x] Crear flujo de checkout básico con resumen de orden.
 
 ## Fase 8: Sistema de Valoraciones, Reseñas y Wishlist
 
 - [x] Crear página de reseñas y valoraciones de productos.
+
 - [x] Implementar sistema de calificaciones por estrellas.
+
 - [x] Crear página de wishlist con vistas en grilla y lista.
+
 - [x] Agregar funcionalidad para agregar/remover favoritos.
+
 - [x] Actualizar navegación con enlaces a reseñas y wishlist.
 
 ## Fase 9: Pulido de Diseño, Responsividad y Experiencia
 
 - [x] Mejorar tipografía global con fuentes elegantes.
+
 - [x] Agregar estilos de sombras y transiciones suaves.
+
 - [x] Implementar componentes de gradientes y efectos hover.
+
 - [x] Optimizar responsividad en móviles, tablets y desktop.
+
 - [x] Verificar accesibilidad y estados de foco.
 
 ## Fase 10: Integración Backend y Datos Reales
 
 - [x] Extender server/routers.ts con procedimientos para productos, carrito y wishlist.
+
 - [x] Actualizar Catalog.tsx para consumir datos reales desde tRPC.
+
 - [x] Actualizar Cart.tsx para consumir datos reales desde tRPC.
+
 - [x] Reemplazar datos mock por consultas backend en componentes principales.
+
 - [x] Agregar estados de carga y manejo de errores en vistas.
 
 ## Fase 11: Integración de Pagos con PagoPar
 
 - [x] Extender esquema de base de datos con tablas de configuración de pagos y órdenes.
+
 - [x] Crear funciones de consulta para gestión de configuración de pagos y órdenes.
+
 - [x] Implementar procedimientos tRPC para pagos y órdenes (getConfig, saveConfig, create, updateStatus).
+
 - [x] Crear página de configuración de pagos para vendedores (PaymentSettings.tsx).
+
 - [x] Crear página de checkout mejorada con validación de formulario (Checkout.tsx).
+
 - [x] Crear página de historial de órdenes para compradores (OrderHistory.tsx).
+
 - [x] Mejorar validación de checkout con estado de formulario y mensajes de error.
+
 - [x] Actualizar navegación con enlaces a órdenes y configuración de pagos.
+
 - [x] Actualizar App.tsx con rutas de pagos, checkout e historial de órdenes.
 
 ## Fase 12: Inicio de Sesión y Verificación de Acceso
 
 - [x] Crear página `/login` con diseño responsive y acceso seguro mediante Manus OAuth.
+
 - [x] Registrar la ruta de login en `App.tsx`.
+
 - [x] Actualizar `Navbar.tsx` para navegar a `/login` sin ejecutar OAuth durante el render.
+
 - [x] Añadir enlace explícito a Catálogo en las vistas desktop y móvil del Navbar.
+
 - [x] Extraer y probar la construcción de la URL OAuth con callback, nonce CSRF y tipo `signIn`.
+
 - [x] Ejecutar typecheck, build de producción y pruebas Vitest (2 archivos, 2 pruebas aprobadas).
+
 - [x] Verificar visualmente `/login` y hacer click en logo/inicio, Catálogo, Directorio, Iniciar sesión y Vender.
 
 ## Fase 13: Panel de Análisis para Vendedores
 
 - [x] Crear agregaciones de ingresos, órdenes, ticket promedio y unidades vendidas por período.
+
 - [x] Proteger las consultas de analytics para que cada vendedor solo vea sus propios datos.
+
 - [x] Añadir tendencias diarias, distribución de estados y productos destacados con consultas SQL agregadas.
+
 - [x] Integrar pestaña responsive de análisis en `SellerDashboard.tsx` con períodos de 7, 30 y 90 días.
+
 - [x] Añadir visualizaciones de área, dona y barras con estados de carga y vacío.
+
 - [x] Persistir `orderItems` durante el checkout para que las métricas usen ventas reales.
+
 - [x] Corregir el resumen con `COUNT(DISTINCT o.id)` y alinear ingresos entre resumen y tendencia.
+
 - [x] Cubrir permisos, períodos, validación de items y contrato con 6 pruebas Vitest.
+
 - [x] Validar typecheck, pruebas y build; verificar por navegador la pestaña Análisis y su protección de acceso.
+
 - [x] Sincronizar la Fase 13 con GitHub en el commit `743f149d`.
 
 ## Próximas Mejoras (Opcional)
@@ -126,71 +185,115 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 ## Fase 14: Página Interna de Tienda desde el Directorio
 
 - [x] Registrar la ruta `/seller/:id` y conectar el botón `Ver Tienda` del directorio.
+
 - [x] Añadir el procedimiento público `stores.getById` con perfil empresarial y productos activos.
+
 - [x] Crear `SellerStore.tsx` con información de contacto, estado vacío y catálogo de productos.
+
 - [x] Enlazar cada producto de la tienda con su ficha existente `/product/:id`.
+
 - [x] Añadir pruebas del contrato público y validación del identificador.
+
 - [x] Verificar en navegador la tienda real y el estado sin productos; ejecutar 8 pruebas Vitest, typecheck y build.
+
 - [x] Dejar preparada la fase para commit y sincronización con GitHub.
 
 ## Fase 15: Directorio Real, Filtros por Tienda y Seguimiento
 
 - [x] Reemplazar el listado mock del Directorio por `stores.list` desde tRPC.
+
 - [x] Añadir búsqueda por tienda/ciudad/categoría y ordenamiento por calificación o cantidad de productos.
+
 - [x] Añadir búsqueda y filtros de categoría/precio/nombre dentro de cada tienda.
+
 - [x] Crear tabla `storeFollows` y procedimientos protegidos para seguir/dejar de seguir tiendas.
+
 - [x] Restringir el seguimiento exclusivamente al rol `buyer` y cubrir vendedores no autorizados en pruebas.
+
 - [x] Integrar botón de seguimiento con estados de carga, autenticación y toasts.
+
 - [x] Validar con 13 pruebas Vitest, typecheck, build de producción, navegación real y controles visibles en navegador.
 
 ## Fase 16: Dashboard Administrativo de MiPyMEs Market
 
 - [x] Crear `AdminDashboard.tsx` con resumen de ventas, órdenes, carritos abandonados, usuarios, tiendas y bloqueos.
+
 - [x] Incorporar un gráfico Recharts de ventas por tienda y tablas administrativas responsive para usuarios y MiPyMEs.
+
 - [x] Añadir métricas por tienda, productos más vendidos, rating, compras y visitas.
+
 - [x] Añadir telemetría mínima de visitas y dispositivos, además de género opcional en el perfil comprador.
+
 - [x] Proteger consultas y mutaciones con `adminProcedure`; solo administradores pueden acceder al dashboard y moderar.
+
 - [x] Añadir bloqueo/desbloqueo de usuarios y tiendas; las tiendas bloqueadas dejan de aparecer públicamente y no pueden publicar productos.
+
 - [x] Registrar auditoría de bloqueos/desbloqueos con administrador, objetivo, motivo y fecha; mostrarla dentro del panel.
+
 - [x] Aplicar migraciones `0005_tricky_photon.sql` y `0006_fluffy_vanisher.sql`, ejecutar 15 pruebas Vitest, typecheck, build y verificar la ruta protegida en navegador.
 
 ## Fase 17: Permisos Administrativos Diferenciados
 
 - [x] Añadir `users.adminLevel` con niveles `superadmin`, `moderator` y `analyst`; el propietario se conserva como superadministrador.
+
 - [x] Crear middleware `adminWithLevel` para aplicar permisos en tRPC de forma centralizada.
+
 - [x] Permitir dashboard, listados y auditoría en modo lectura para los tres niveles.
+
 - [x] Permitir bloqueo/desbloqueo únicamente a superadministradores y moderadores.
+
 - [x] Permitir cambiar niveles administrativos únicamente a superadministradores.
+
 - [x] Añadir gestión visual de administradores y etiqueta de nivel en el dashboard.
+
 - [x] Aplicar migración `0007_colossal_vengeance.sql`, ejecutar 16 pruebas Vitest, typecheck y build.
 
 ## Datos de demostración del Dashboard
 
 - [x] Añadir al checklist las mejoras futuras de filtros/exportación, alertas, permisos por módulo, confirmación modal y permisos por tienda.
+
 - [x] Completar las tablas faltantes `orders`, `orderItems` y `paymentGatewayConfigs` en la base activa para que las métricas puedan consultarse.
+
 - [x] Cargar cuatro tiendas demo con cuatro artículos cada una: Artesanías Ñandutí, Tecno Guaraní, Sabores del Paraguay y Moda Yvoty.
+
 - [x] Cargar compradores demo, órdenes completadas/pendientes/canceladas/reembolsadas, carritos abandonados, reseñas y eventos de visitas por dispositivo y género.
+
 - [x] Verificar agregados por tienda: Tecno Guaraní ₲1.015.000, Moda Yvoty ₲865.000, Artesanías Ñandutí ₲795.000 y Sabores del Paraguay ₲488.000 en ventas consideradas por el dashboard.
 
 ## Fase 18: Analítica avanzada, alertas y permisos granulares
 
 - [x] Añadir filtro administrativo por 7, 30 y 90 días para ventas, órdenes, carritos, productos, visitas, dispositivos y género.
+
 - [x] Añadir exportación CSV y vista de impresión PDF respetando el permiso de exportación del administrador.
+
 - [x] Crear alertas automáticas por rating bajo, tienda bloqueada y tienda sin productos activos.
+
 - [x] Crear tablas `adminModulePermissions` y `storeAdminPermissions`, con índices únicos y mutaciones protegidas para el superadministrador.
+
 - [x] Integrar matrices visuales por módulo y por tienda en el panel administrativo.
+
 - [x] Añadir confirmación modal antes de modificar el nivel de otro administrador.
+
 - [x] Ampliar `admin.test.ts` con contratos, lectura de matrices y rechazos por nivel; validar 8 pruebas administrativas/analíticas.
+
 - [x] Registrar el manifiesto `client/public/manus-routes.json` y declarar `pnpm dev` como runtime administrado de Webdev.
+
 - [x] Typecheck, Preview HTTP y servidor administrado verificados; la migración `0008_complete_arachne.sql` se aplicó de forma no destructiva sobre las tablas de permisos existentes.
 
 - [ ] Configurar credenciales reales por vendedor y completar la integración de creación de pagos PagoPar.
+
 - [ ] Implementar integración real con API de PagoPar para generación de tokens y transacciones.
+
 - [ ] Crear webhook de confirmación de pago y página de confirmación exitosa/cancelada.
+
 - [ ] Implementar persistencia de items de orden y limpieza de carrito tras checkout.
+
 - [ ] Agregar integración con Stripe como segunda opción de pago.
+
 - [ ] Implementar notificaciones por correo para confirmación de órdenes.
+
 - [ ] Crear sistema de mensajería entre compradores y vendedores.
+
 - [x] Implementar panel de análisis para vendedores con estadísticas de ventas.
 
 ## Fase futura: Agente IA omnicanal por MiPyME
@@ -198,26 +301,41 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 Esta fase queda planificada, no implementada. La arquitectura recomendada es n8n como orquestador por tienda, conectado a los webhooks/API de MiPyMEs Market y a un agente con herramientas restringidas al vendedor correspondiente. Para llamadas entrantes se requerirá además un proveedor de telefonía con audio bidireccional en tiempo real; n8n coordinará el flujo, pero no sustituirá por sí solo la capa de telefonía ni WebSocket.
 
 - [ ] Configurar activación multi-tenant y credenciales aisladas por vendedor.
+
 - [ ] Sincronizar catálogo, stock, precios, pedidos y FAQ con el agente de cada tienda.
+
 - [ ] Añadir chat web y canales externos definidos por cada vendedor.
+
 - [ ] Incorporar agente de voz para llamadas entrantes con español, portugués, inglés y detección/cambio de idioma.
+
 - [ ] Añadir memoria de conversación por cliente/tienda y herramientas con alcance por `sellerId`.
+
 - [ ] Escalar a vendedor real cuando falte información, exista una solicitud sensible o el cliente lo pida.
+
 - [ ] Entregar al vendedor resumen, idioma, intención, productos, datos de contacto y contexto para continuar.
+
 - [ ] Persistir consentimiento, transcripción, resumen, auditoría y retención con controles de privacidad.
+
 - [ ] Medir calidad, latencia, costo, conversiones recuperadas y tasa de transferencia humana antes de activarlo globalmente.
 
 ## Fase futura: Estudio e integración progresiva del piloto de tienda
 
 Se recibieron `Codigo.gs` e `Index.html`, un piloto basado en Apps Script y Google Sheets. El piloto incluye un esquema configurable de categorías, productos, usuarios, pedidos y configuración; roles de administrador, repartidor y cliente; búsqueda, filtros, paginación, caché indexada, sincronización incremental, límites de intentos, idempotencia, bloqueo concurrente, importación CSV/TSV, reglas de stock, delivery, estados de pedido y aviso por WhatsApp.
 
-La decisión es utilizarlo como referencia funcional y trasladar su lógica a React/TypeScript, tRPC, Drizzle y MySQL por fases. No se migrará a Google Sheets como base de datos, no se copiará `google.script.run` y se conservará Manus OAuth. La primera fase realizada es únicamente el estudio y la ampliación del checklist; todavía no se han modificado las pantallas ni el esquema para esta integración.
+La decisión es utilizarlo como referencia funcional y trasladar su lógica a React/TypeScript, tRPC, Drizzle y MySQL por fases. No se migrará a Google Sheets como base de datos, no se copiará `google.script.run` y se conservará Manus OAuth. La primera implementación incorpora el esquema y el checkout seguro; la importación, los repartidores y la máquina de estados completa quedan para fases posteriores.
 
 - [x] Leer y clasificar el backend Apps Script y la interfaz HTML del piloto.
+
 - [x] Identificar capacidades reutilizables y dependencias específicas de Google Sheets.
-- [ ] Diseñar contratos y tablas para catálogo, inventario, delivery, estados y auditoría.
+
+- [x] Diseñar contratos tRPC y tablas para configuración de tienda, inventario, checkout idempotente y auditoría inicial.
+
 - [ ] Integrar importación masiva de productos en el dashboard del vendedor.
-- [ ] Integrar reglas server-side de checkout, pedido mínimo, envío gratis y stock.
+
+- [x] Integrar reglas server-side de checkout, pedido mínimo, envío gratis y stock atómico.
+
 - [ ] Integrar máquina de estados, asignación de repartidor y reposición segura al cancelar.
-- [ ] Reescribir progresivamente las vistas HTML como componentes React/TypeScript.
-- [ ] Validar cada fase con typecheck, pruebas, build, Preview y permisos antes de publicarla.
+
+- [x] Adaptar la vista React/TypeScript de checkout al contrato seguro y a la configuración pública de la tienda.
+
+- [x] Validar esta fase con typecheck, 17 pruebas Vitest, build de producción y `git diff --check`.

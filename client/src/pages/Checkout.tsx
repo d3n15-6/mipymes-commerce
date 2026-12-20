@@ -15,28 +15,35 @@ export default function Checkout() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [orderData, setOrderData] = useState({
     sellerId: 0,
-    totalAmount: 0,
     discount: 0,
-    shipping: 50000,
+    shipping: 0,
   });
   const [formData, setFormData] = useState({
     address: "",
     city: "",
     phone: "",
   });
+  const [paymentMethod, setPaymentMethod] = useState("transferencia");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const { data: cartItems = [] } = trpc.cart.getItems.useQuery();
+  const { data: storeSettings } = trpc.storeSettings.getForSeller.useQuery({ sellerId: orderData.sellerId }, { enabled: orderData.sellerId > 0 });
   const createOrderMutation = trpc.orders.create.useMutation();
 
   // Derive sellerId from first cart item (will be set by user or from product)
   useEffect(() => {
     if (cartItems.length > 0) {
-      // In a real scenario, you'd fetch the sellerId from the product
-      // For now, we'll use a default value
-      setOrderData(prev => ({ ...prev, sellerId: 1 }));
+      setOrderData(prev => ({ ...prev, sellerId: Number((cartItems[0] as any).sellerId) }));
     }
   }, [cartItems]);
+
+  useEffect(() => {
+    if (storeSettings) {
+      setOrderData(prev => ({ ...prev, shipping: Number(storeSettings.shippingCost ?? 0) }));
+      const firstMethod = String(storeSettings.paymentMethods ?? "transferencia").split(",")[0]?.trim();
+      if (firstMethod) setPaymentMethod(firstMethod);
+    }
+  }, [storeSettings]);
 
   const subtotal = cartItems.reduce((sum: number, item: any) => sum + item.price * item.quantity, 0);
   const total = subtotal - orderData.discount + orderData.shipping;
@@ -74,20 +81,20 @@ export default function Checkout() {
       // Create order
       const result = await createOrderMutation.mutateAsync({
         sellerId: orderData.sellerId,
-        totalAmount: total,
-        discount: orderData.discount,
-        shipping: orderData.shipping,
+        idempotencyKey: crypto.randomUUID(),
+        deliveryAddress: `${formData.address.trim()}, ${formData.city.trim()}`,
+        phone: formData.phone.trim(),
+        paymentMethod,
         items: cartItems.map((item: any) => ({
           productId: Number(item.productId ?? item.id),
           quantity: Number(item.quantity),
-          priceAtPurchase: Number(item.price),
         })),
       });
 
       if (result.success) {
         // Redirect to PagoPar payment page
         // In a real implementation, you would call your backend to generate the PagoPar transaction
-        toast.success("Orden creada. Redirigiendo a PagoPar...");
+        toast.success(`Orden #${result.orderId} creada. Total confirmado: ₲${(result.totalAmount / 1000).toFixed(0)}k`);
         // window.location.href = `https://www.pagopar.com/pagos/${pagoparHash}`;
       }
     } catch (error) {
@@ -193,11 +200,19 @@ export default function Checkout() {
                 <CardDescription>Selecciona cómo deseas pagar</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <p className="font-semibold text-blue-900 mb-2">PagoPar</p>
-                  <p className="text-sm text-blue-800">
-                    Paga de forma segura con tarjeta de crédito, transferencia bancaria o efectivo
-                  </p>
+                <div className="space-y-2">
+                  <Label htmlFor="paymentMethod">Método de pago</Label>
+                  <select
+                    id="paymentMethod"
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value)}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    {(storeSettings?.paymentMethods ?? "transferencia").split(",").map((method) => method.trim()).filter(Boolean).map((method) => (
+                      <option key={method} value={method}>{method}</option>
+                    ))}
+                  </select>
+                  {storeSettings?.paymentAlias && <p className="text-sm text-slate-600">Alias de transferencia: <strong>{storeSettings.paymentAlias}</strong></p>}
                 </div>
 
                 <div className="bg-slate-100 border border-slate-300 rounded-lg p-4 opacity-50">

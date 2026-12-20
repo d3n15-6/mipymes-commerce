@@ -107,22 +107,22 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Identificar la correspondencia entre `Categorias`, `Productos`, `Usuarios`, `Pedidos` y `Configuracion` del piloto y las tablas actuales del marketplace.
 - [x] Separar funcionalidades reutilizables de la infraestructura específica de Apps Script, Google Sheets, `google.script.run` y CacheService.
 - [ ] Definir qué funciones son globales del marketplace y cuáles pertenecen a la configuración individual de cada vendedor.
-- [ ] Diseñar contratos tRPC y migraciones MySQL antes de implementar cada módulo.
+- [x] Diseñar contratos tRPC y migración MySQL inicial antes de implementar checkout e inventario.
 
 ### Catálogo e inventario del vendedor
 
-- [ ] Mejorar el catálogo del vendedor con código/SKU, unidad de venta, descripción, imagen, activo/inactivo y validación de precio.
+- [x] Añadir al esquema del catálogo código/SKU y unidad de venta, manteniendo pendiente la UI completa de administración.
 - [ ] Añadir importación CSV/TSV desde el dashboard del vendedor con mapeo de columnas, separadores, decimales y reporte de errores.
 - [ ] Permitir actualización por código/SKU o nombre sin sobrescribir campos vacíos por accidente.
-- [ ] Evolucionar `stock` simple hacia movimientos, ajustes, stock reservado y validación atómica durante checkout.
+- [x] Añadir movimientos de inventario idempotentes y validación atómica de stock durante checkout; quedan pendientes ajustes manuales y reservas separadas.
 - [ ] Añadir categorías administrables por vendedor o definir las categorías globales y sus permisos de uso.
 - [ ] Comprimir y validar imágenes en el cliente y almacenarlas mediante el sistema de archivos existente, sin guardar base64 grande en MySQL.
 
 ### Carrito, checkout y delivery
 
 - [ ] Persistir carrito de forma segura para usuarios autenticados y definir comportamiento para visitantes.
-- [ ] Implementar pedido mínimo, costo de envío, umbral de envío gratis, método de pago, alias de transferencia y nota del cliente por tienda.
-- [ ] Calcular subtotal, envío y total en el servidor a partir de precios y stock actuales; nunca confiar en totales enviados por el navegador.
+- [x] Implementar configuración por tienda de pedido mínimo, costo de envío, umbral de envío gratis, método de pago, alias y nota del cliente.
+- [x] Calcular subtotal, envío y total en el servidor a partir de precios y stock actuales; el navegador ya no envía totales ni precios confiables.
 - [ ] Diseñar pedido padre y subórdenes si un carrito contiene productos de varias tiendas.
 - [ ] Añadir zonas, horarios y reglas de delivery configurables por vendedor, separadas de la configuración global.
 - [ ] Integrar aviso por WhatsApp como acción opcional posterior al pedido, sin convertirlo en la única confirmación del sistema.
@@ -139,7 +139,7 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 
 - [ ] Implementar paginación, filtros y búsqueda server-side para catálogos y pedidos; no cargar toda la tabla en el navegador.
 - [ ] Añadir sincronización incremental o invalidación de caché únicamente cuando exista una necesidad medida; no duplicar CacheService en la base actual sin diseño.
-- [ ] Aplicar idempotencia a creación de pedidos, pagos, importaciones y cambios de estado.
+- [x] Aplicar idempotencia a la creación de pedidos mediante clave única y movimientos de inventario por operación; pagos, importaciones y estados quedan pendientes.
 - [ ] Añadir rate limiting y protección contra abuso en endpoints sensibles, manteniendo Manus OAuth como autenticación principal.
 - [ ] Validar y escapar texto, URLs, imágenes, CSV y campos de configuración para evitar inyección y fórmulas peligrosas.
 - [ ] Cifrar secretos de PagoPar y no exponer claves privadas en respuestas tRPC ni formularios reutilizables.
@@ -148,8 +148,8 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 ### Migración gradual de interfaz
 
 - [ ] Reescribir primero la vista de catálogo del piloto como componentes React/TypeScript con Tailwind del marketplace.
-- [ ] Reescribir el carrito y checkout como componentes y rutas existentes, conservando accesibilidad, responsive y estados de carga.
+- [x] Adaptar el checkout React/TypeScript existente al contrato seguro, configuración pública de tienda y clave de idempotencia.
 - [ ] Reescribir la administración genérica del piloto como pantallas específicas del dashboard del vendedor, sin usar HTML generado por strings.
 - [ ] Reescribir importación, filtros, estados de pedidos y panel de métricas en componentes TypeScript probables y testeables.
 - [ ] Eliminar progresivamente la dependencia conceptual de `google.script.run`, `localStorage` como fuente principal y datos embebidos en HTML.
-- [ ] Verificar cada fase con `pnpm check`, Vitest, `pnpm build`, Preview y revisión de permisos antes de sincronizarla.
+- [x] Verificar esta fase con `pnpm check`, 17 pruebas Vitest, `pnpm build` y `git diff --check`.

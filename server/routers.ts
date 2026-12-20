@@ -3,7 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, createOrder, getOrderById, getOrdersByBuyer, getOrdersBySeller, updateOrderStatus, createOrderItem, getOrderItems, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, ADMIN_MODULES } from "./db";
+import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, updateOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, ADMIN_MODULES } from "./db";
 
 export const appRouter = router({
   system: systemRouter,
@@ -284,6 +284,44 @@ export const appRouter = router({
         return { success: true };
       }),
   }),
+  storeSettings: router({
+    getForSeller: publicProcedure
+      .input(z.object({ sellerId: z.number().int().positive() }))
+      .query(async ({ input }) => {
+        const settings = await getSellerStoreSettings(input.sellerId);
+        if (!settings) return null;
+        return {
+          currency: settings.currency,
+          minimumOrderAmount: settings.minimumOrderAmount,
+          shippingCost: settings.shippingCost,
+          freeShippingThreshold: settings.freeShippingThreshold,
+          deliveryEnabled: settings.deliveryEnabled,
+          businessHours: settings.businessHours,
+          paymentMethods: settings.paymentMethods,
+          paymentAlias: settings.paymentAlias,
+        };
+      }),
+    get: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== "seller") throw new Error("Only sellers can access store settings");
+      return await getSellerStoreSettings(ctx.user.id);
+    }),
+    save: protectedProcedure
+      .input(z.object({
+        currency: z.string().trim().min(3).max(10).optional(),
+        minimumOrderAmount: z.number().int().nonnegative().optional(),
+        shippingCost: z.number().int().nonnegative().optional(),
+        freeShippingThreshold: z.number().int().nonnegative().optional(),
+        deliveryEnabled: z.number().int().min(0).max(1).optional(),
+        businessHours: z.string().trim().max(255).optional(),
+        whatsapp: z.string().trim().max(30).optional(),
+        paymentMethods: z.string().trim().min(1).max(255).optional(),
+        paymentAlias: z.string().trim().max(255).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "seller") throw new Error("Only sellers can save store settings");
+        return await saveSellerStoreSettings(ctx.user.id, input);
+      }),
+  }),
   orders: router({
     getByBuyer: protectedProcedure.query(async ({ ctx }) => {
       return await getOrdersByBuyer(ctx.user.id);
@@ -305,27 +343,29 @@ export const appRouter = router({
     create: protectedProcedure
       .input(z.object({
         sellerId: z.number(),
-        totalAmount: z.number(),
-        discount: z.number().optional(),
-        shipping: z.number().optional(),
+        idempotencyKey: z.string().trim().min(16).max(128),
+        deliveryAddress: z.string().trim().min(5).max(500),
+        phone: z.string().trim().min(7).max(30),
+        paymentMethod: z.string().trim().min(1).max(80),
+        notes: z.string().trim().max(500).optional(),
         items: z.array(z.object({
           productId: z.number(),
           quantity: z.number().int().positive(),
-          priceAtPurchase: z.number().int().nonnegative(),
         })).min(1),
       }))
       .mutation(async ({ ctx, input }) => {
-        const order = await createOrder({
+        if (ctx.user.role !== "buyer") throw new Error("Only buyers can create orders");
+        const result = await createSecureOrder({
           buyerId: ctx.user.id,
           sellerId: input.sellerId,
-          totalAmount: input.totalAmount,
-          discount: input.discount || 0,
-          shipping: input.shipping || 0,
-          status: 'pending',
+          idempotencyKey: input.idempotencyKey,
+          deliveryAddress: input.deliveryAddress,
+          phone: input.phone,
+          paymentMethod: input.paymentMethod,
+          notes: input.notes,
+          items: input.items,
         });
-        const orderId = Number((order as any).insertId);
-        await Promise.all(input.items.map(item => createOrderItem({ ...item, orderId })));
-        return { success: true, orderId };
+        return { success: true, created: result.created, orderId: result.order.id, totalAmount: result.order.totalAmount };
       }),
     updateStatus: protectedProcedure
       .input(z.object({
