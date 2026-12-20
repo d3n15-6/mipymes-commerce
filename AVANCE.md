@@ -206,3 +206,18 @@ Esta fase queda planificada, no implementada. La arquitectura recomendada es n8n
 - [ ] Entregar al vendedor resumen, idioma, intención, productos, datos de contacto y contexto para continuar.
 - [ ] Persistir consentimiento, transcripción, resumen, auditoría y retención con controles de privacidad.
 - [ ] Medir calidad, latencia, costo, conversiones recuperadas y tasa de transferencia humana antes de activarlo globalmente.
+
+## Fase futura: Estudio e integración progresiva del piloto de tienda
+
+Se recibieron `Codigo.gs` e `Index.html`, un piloto basado en Apps Script y Google Sheets. El piloto incluye un esquema configurable de categorías, productos, usuarios, pedidos y configuración; roles de administrador, repartidor y cliente; búsqueda, filtros, paginación, caché indexada, sincronización incremental, límites de intentos, idempotencia, bloqueo concurrente, importación CSV/TSV, reglas de stock, delivery, estados de pedido y aviso por WhatsApp.
+
+La decisión es utilizarlo como referencia funcional y trasladar su lógica a React/TypeScript, tRPC, Drizzle y MySQL por fases. No se migrará a Google Sheets como base de datos, no se copiará `google.script.run` y se conservará Manus OAuth. La primera fase realizada es únicamente el estudio y la ampliación del checklist; todavía no se han modificado las pantallas ni el esquema para esta integración.
+
+- [x] Leer y clasificar el backend Apps Script y la interfaz HTML del piloto.
+- [x] Identificar capacidades reutilizables y dependencias específicas de Google Sheets.
+- [ ] Diseñar contratos y tablas para catálogo, inventario, delivery, estados y auditoría.
+- [ ] Integrar importación masiva de productos en el dashboard del vendedor.
+- [ ] Integrar reglas server-side de checkout, pedido mínimo, envío gratis y stock.
+- [ ] Integrar máquina de estados, asignación de repartidor y reposición segura al cancelar.
+- [ ] Reescribir progresivamente las vistas HTML como componentes React/TypeScript.
+- [ ] Validar cada fase con typecheck, pruebas, build, Preview y permisos antes de publicarla.
