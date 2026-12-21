@@ -64,6 +64,27 @@
       "when": 1797123419813,
       "tag": "0008_complete_arachne",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1797123419822,
+      "tag": "0009_secure_checkout",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1797123419823,
+      "tag": "0010_internal_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "5",
+      "when": 1797818211337,
+      "tag": "0011_categorias_iniciales",
+      "breakpoints": true
     }
   ]
 }

@@ -33,6 +33,8 @@ export default function Login() {
   const handleLogin = () => {
     try {
       localStorage.setItem("mipymes-login-role", roleChoice);
+      if (roleChoice === "seller") sessionStorage.setItem("mipymes-wants-seller", "1");
+      else sessionStorage.removeItem("mipymes-wants-seller");
     } catch {}
     startLogin();
   };

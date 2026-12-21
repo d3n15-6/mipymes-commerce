@@ -304,7 +304,7 @@ export async function softDeleteProduct(productId: number, sellerId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   const result = await db.update(products).set({ isActive: 0 }).where(and(eq(products.id, productId), eq(products.sellerId, sellerId)));
-  if ((result as { affectedRows?: number }).affectedRows !== 1) throw new Error("Producto no encontrado o no pertenece a tu tienda");
+  if (result[0].affectedRows !== 1) throw new Error("Producto no encontrado o no pertenece a tu tienda");
 }
 
 // Cart queries
@@ -327,13 +327,25 @@ export async function getCartItems(buyerId: number) {
 export async function addToCart(buyerId: number, productId: number, quantity: number = 1) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  await db.insert(cartItems).values({ buyerId, productId, quantity });
+  await db.transaction(async (tx) => {
+    // El bloqueo del producto serializa las altas simultáneas y evita filas duplicadas.
+    const [product] = await tx.select({ isActive: products.isActive }).from(products).where(eq(products.id, productId)).for("update");
+    if (!product || product.isActive !== 1) throw new Error("Producto no disponible");
+    const [existing] = await tx.select({ id: cartItems.id }).from(cartItems)
+      .where(and(eq(cartItems.buyerId, buyerId), eq(cartItems.productId, productId))).limit(1).for("update");
+    if (existing) {
+      await tx.update(cartItems).set({ quantity: sql`${cartItems.quantity} + ${quantity}` }).where(eq(cartItems.id, existing.id));
+    } else {
+      await tx.insert(cartItems).values({ buyerId, productId, quantity });
+    }
+  });
 }
 
-export async function updateCartItem(cartItemId: number, quantity: number) {
+export async function updateCartItem(cartItemId: number, quantity: number, buyerId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  await db.update(cartItems).set({ quantity }).where(eq(cartItems.id, cartItemId));
+  const result = await db.update(cartItems).set({ quantity }).where(and(eq(cartItems.id, cartItemId), eq(cartItems.buyerId, buyerId)));
+  if (result[0].affectedRows !== 1) throw new Error("Producto no encontrado en tu carrito");
 }
 
 export async function getSellerStoreSettings(sellerId: number): Promise<SellerStoreSettings | null> {
@@ -589,10 +601,10 @@ export async function createSecureOrder(input: {
       paymentMethod: input.paymentMethod,
       notes: input.notes?.trim() || null,
     });
-    const orderId = Number((orderResult as any).insertId);
+    const orderId = Number(orderResult[0].insertId);
     for (const item of lineItems) {
       const updated = await tx.update(products).set({ stock: sql`${products.stock} - ${item.quantity}` }).where(and(eq(products.id, item.product.id), gte(products.stock, item.quantity)));
-      if ((updated as { affectedRows?: number }).affectedRows !== 1) throw new Error(`Stock insuficiente para ${item.product.name}`);
+      if (updated[0].affectedRows !== 1) throw new Error(`Stock insuficiente para ${item.product.name}`);
       await tx.insert(orderItems).values({ orderId, productId: item.product.id, quantity: item.quantity, priceAtPurchase: item.product.price });
       await tx.insert(inventoryMovements).values({ productId: item.product.id, orderId, movementType: "sale", quantity: -item.quantity, operationKey: `order:${input.idempotencyKey}:product:${item.product.id}` });
     }

@@ -39,7 +39,7 @@ const emptyForm: ProductForm = { name: "", price: "", stock: "", categoryId: "",
 const money = (value: number) => `₲${Number(value || 0).toLocaleString("es-PY")}`;
 
 export default function SellerDashboard() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const productsQuery = trpc.products.getMine.useQuery(undefined, { enabled: user?.role === "seller" });
   const categoriesQuery = trpc.products.getCategories.useQuery();
   const profileQuery = trpc.auth.getSellerProfile.useQuery(undefined, { enabled: user?.role === "seller" });
@@ -95,7 +95,7 @@ export default function SellerDashboard() {
     await updateOrderStatus.mutateAsync({ orderId, status });
   };
 
-  const loading = productsQuery.isLoading || categoriesQuery.isLoading || profileQuery.isLoading;
+  const loading = authLoading || productsQuery.isLoading || categoriesQuery.isLoading || profileQuery.isLoading;
   if (loading) return <><Navbar /><main className="max-w-7xl mx-auto px-4 py-16 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin" /><p className="mt-3 text-slate-600">Cargando datos reales de tu tienda...</p></main><Footer /></>;
   if (!user || user.role !== "seller") return <><Navbar /><main className="max-w-7xl mx-auto px-4 py-16 text-center"><h1 className="text-2xl font-bold">Acceso exclusivo para vendedores</h1><p className="mt-2 text-slate-600">Inicia sesión con una cuenta de vendedor para administrar la tienda.</p></main><Footer /></>;
 

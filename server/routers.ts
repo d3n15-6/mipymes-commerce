@@ -271,15 +271,15 @@ export const appRouter = router({
       return await getCartItems(ctx.user.id);
     }),
     addItem: protectedProcedure
-      .input(z.object({ productId: z.number(), quantity: z.number().default(1) }))
+      .input(z.object({ productId: z.number().int().positive(), quantity: z.number().int().positive().default(1) }))
       .mutation(async ({ ctx, input }) => {
         await addToCart(ctx.user.id, input.productId, input.quantity);
         return { success: true };
       }),
     updateItem: protectedProcedure
-      .input(z.object({ cartItemId: z.number(), quantity: z.number() }))
+      .input(z.object({ cartItemId: z.number().int().positive(), quantity: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
-        await updateCartItem(input.cartItemId, input.quantity);
+        await updateCartItem(input.cartItemId, input.quantity, ctx.user.id);
         return { success: true };
       }),
   }),

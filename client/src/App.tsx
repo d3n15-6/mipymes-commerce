@@ -19,6 +19,7 @@ import Notifications from "@/pages/Notifications";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import AnalyticsTracker from "./components/AnalyticsTracker";
+import PostLoginRedirect from "./components/PostLoginRedirect";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 
@@ -64,6 +65,7 @@ function App() {
         <TooltipProvider>
           <Toaster />
           <AnalyticsTracker />
+          <PostLoginRedirect />
           <Router />
         </TooltipProvider>
       </ThemeProvider>

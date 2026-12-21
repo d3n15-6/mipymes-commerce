@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,6 +60,10 @@ export default function Register() {
       toast.error(error.message);
     },
   });
+
+  useEffect(() => {
+    if (user?.role === "seller") navigate("/seller-dashboard");
+  }, [user, navigate]);
 
   if (!user) {
     return (

@@ -170,6 +170,11 @@ export default function Navbar() {
                     Mis Órdenes
                   </a>
                 </Link>
+                {user.role !== "seller" && user.role !== "admin" && (
+                  <Link href="/register">
+                    <a className="text-slate-700 hover:text-slate-900 whitespace-nowrap">Vender</a>
+                  </Link>
+                )}
                 {user.role === "admin" && (
                   <Link href="/admin-dashboard">
                     <a className="text-slate-700 hover:text-slate-900 whitespace-nowrap">Administración</a>
@@ -244,6 +249,16 @@ export default function Navbar() {
                     Notificaciones{unreadNotifications > 0 ? ` (${unreadNotifications})` : ""}
                   </a>
                 </Link>
+                {user.role !== "seller" && user.role !== "admin" && (
+                  <Link href="/register">
+                    <a className="block text-slate-700 hover:text-slate-900 py-2">Vender</a>
+                  </Link>
+                )}
+                {user.role === "seller" && (
+                  <Link href="/seller-dashboard">
+                    <a className="block text-slate-700 hover:text-slate-900 py-2">Panel de Vendedor</a>
+                  </Link>
+                )}
                 {user.role === "seller" && (
                   <Link href="/payment-settings">
                     <a className="block text-slate-700 hover:text-slate-900 py-2">
