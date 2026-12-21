@@ -63,6 +63,7 @@ export default function Register() {
 
   useEffect(() => {
     if (user?.role === "seller") navigate("/seller-dashboard");
+    if (user?.role === "admin") navigate("/admin");
   }, [user, navigate]);
 
   if (!user) {

@@ -26,6 +26,7 @@ export const appRouter = router({
       }))
       .mutation(async ({ ctx, input }) => {
         if (!ctx.user) throw new Error("User not authenticated");
+        if (ctx.user.role === "admin") throw new Error("La cuenta administradora no puede ser compradora ni vendedora. Usa otra cuenta.");
         const existingProfile = await getBuyerProfile(ctx.user.id);
         if (existingProfile) throw new Error("Buyer profile already exists");
         await createBuyerProfile(ctx.user.id, input);
@@ -46,6 +47,7 @@ export const appRouter = router({
       }))
       .mutation(async ({ ctx, input }) => {
         if (!ctx.user) throw new Error("User not authenticated");
+        if (ctx.user.role === "admin") throw new Error("La cuenta administradora no puede ser compradora ni vendedora. Usa otra cuenta.");
         const existingProfile = await getSellerProfile(ctx.user.id);
         if (existingProfile) throw new Error("Seller profile already exists");
         await createSellerProfile(ctx.user.id, input);

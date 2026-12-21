@@ -175,11 +175,6 @@ export default function Navbar() {
                     <a className="text-slate-700 hover:text-slate-900 whitespace-nowrap">Vender</a>
                   </Link>
                 )}
-                {user.role === "admin" && (
-                  <Link href="/admin-dashboard">
-                    <a className="text-slate-700 hover:text-slate-900 whitespace-nowrap">Administración</a>
-                  </Link>
-                )}
                 {user.role === "seller" && (
                   <>
                     <Link href="/seller-dashboard">
