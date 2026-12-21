@@ -340,4 +340,6 @@ La decisión es utilizarlo como referencia funcional y trasladar su lógica a Re
 
 - [x] Añadir al formulario de nuevo producto URL pública de imagen y checkbox de producto activo/inactivo; ampliar tRPC con validación de URL, stock y estado.
 
+- [x] Añadir edición de productos en el panel y eliminación lógica protegida mediante `products.delete`, conservando el registro y ocultándolo del catálogo con `isActive = 0`.
+
 - [x] Validar esta fase con typecheck, 17 pruebas Vitest, build de producción y `git diff --check`.

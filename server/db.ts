@@ -251,6 +251,13 @@ export async function updateProduct(productId: number, data: Partial<InsertProdu
   await db.update(products).set(data).where(eq(products.id, productId));
 }
 
+export async function softDeleteProduct(productId: number, sellerId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.update(products).set({ isActive: 0 }).where(and(eq(products.id, productId), eq(products.sellerId, sellerId)));
+  if ((result as { affectedRows?: number }).affectedRows !== 1) throw new Error("Producto no encontrado o no pertenece a tu tienda");
+}
+
 // Cart queries
 export async function getCartItems(buyerId: number) {
   const db = await getDb();

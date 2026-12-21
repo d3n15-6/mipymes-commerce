@@ -28,7 +28,8 @@ const mockProducts = [
     id: 1,
     name: "Laptop Gaming",
     price: 1200000,
-    stock: 15,
+      stock: 15,
+    imageUrl: "",
     views: 1234,
     sales: 8,
     rating: 4.6,
@@ -38,7 +39,8 @@ const mockProducts = [
     id: 2,
     name: "Cámara Digital",
     price: 450000,
-    stock: 8,
+      stock: 8,
+    imageUrl: "",
     views: 567,
     sales: 3,
     rating: 4.8,
@@ -48,7 +50,8 @@ const mockProducts = [
     id: 3,
     name: "Auriculares Inalámbricos",
     price: 180000,
-    stock: 0,
+      stock: 0,
+    imageUrl: "",
     views: 2341,
     sales: 12,
     rating: 4.7,
@@ -60,6 +63,7 @@ export default function SellerDashboard() {
   const { user } = useAuth();
   const [products, setProducts] = useState(mockProducts);
   const [isAddingProduct, setIsAddingProduct] = useState(false);
+  const [editingProductId, setEditingProductId] = useState<number | null>(null);
   const [formData, setFormData] = useState({
     name: "",
     price: "",
@@ -69,6 +73,8 @@ export default function SellerDashboard() {
     imageUrl: "",
     isActive: true,
   });
+
+  const resetForm = () => setFormData({ name: "", price: "", stock: "", category: "", description: "", imageUrl: "", isActive: true });
 
   const handleAddProduct = () => {
     if (formData.name && formData.price && formData.stock) {
@@ -84,12 +90,41 @@ export default function SellerDashboard() {
         status: formData.isActive ? "active" : "inactive",
       };
       setProducts([...products, newProduct]);
-      setFormData({ name: "", price: "", stock: "", category: "", description: "", imageUrl: "", isActive: true });
+      resetForm();
       setIsAddingProduct(false);
     }
   };
 
+  const handleEditProduct = (product: (typeof mockProducts)[number]) => {
+    setFormData({
+      name: product.name,
+      price: String(product.price),
+      stock: String(product.stock),
+      category: "",
+      description: "",
+      imageUrl: product.imageUrl,
+      isActive: product.status === "active",
+    });
+    setEditingProductId(product.id);
+    setIsAddingProduct(false);
+  };
+
+  const handleSaveProduct = () => {
+    if (!editingProductId || !formData.name || !formData.price || !formData.stock) return;
+    setProducts(products.map((product) => product.id === editingProductId ? {
+      ...product,
+      name: formData.name,
+      price: parseInt(formData.price),
+      stock: parseInt(formData.stock),
+      imageUrl: formData.imageUrl,
+      status: formData.isActive ? "active" : "inactive",
+    } : product));
+    resetForm();
+    setEditingProductId(null);
+  };
+
   const handleDeleteProduct = (id: number) => {
+    if (!window.confirm("El producto dejará de aparecer en el catálogo, pero no se eliminará de la base de datos. ¿Continuar?")) return;
     setProducts(products.filter(p => p.id !== id));
   };
 
@@ -187,18 +222,24 @@ export default function SellerDashboard() {
                     Gestiona y publica tus productos
                   </CardDescription>
                 </div>
-                <Dialog open={isAddingProduct} onOpenChange={setIsAddingProduct}>
+                <Dialog open={isAddingProduct || editingProductId !== null} onOpenChange={(open) => {
+                  if (!open) {
+                    setIsAddingProduct(false);
+                    setEditingProductId(null);
+                    resetForm();
+                  }
+                }}>
                   <DialogTrigger asChild>
-                    <Button>
+                    <Button onClick={() => { resetForm(); setEditingProductId(null); setIsAddingProduct(true); }}>
                       <Plus className="mr-2 h-4 w-4" />
                       Nuevo Producto
                     </Button>
                   </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
-                      <DialogTitle>Publicar Nuevo Producto</DialogTitle>
+                      <DialogTitle>{editingProductId !== null ? "Editar Producto" : "Publicar Nuevo Producto"}</DialogTitle>
                       <DialogDescription>
-                        Completa los datos del producto para publicarlo en tu tienda
+                        {editingProductId !== null ? "Actualiza los datos del producto sin eliminar su historial." : "Completa los datos del producto para publicarlo en tu tienda"}
                       </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4">
@@ -303,12 +344,12 @@ export default function SellerDashboard() {
                       <div className="flex gap-3 justify-end">
                         <Button
                           variant="outline"
-                          onClick={() => setIsAddingProduct(false)}
+                          onClick={() => { setIsAddingProduct(false); setEditingProductId(null); resetForm(); }}
                         >
                           Cancelar
                         </Button>
-                        <Button onClick={handleAddProduct}>
-                          Publicar Producto
+                        <Button onClick={editingProductId !== null ? handleSaveProduct : handleAddProduct}>
+                          {editingProductId !== null ? "Guardar Cambios" : "Publicar Producto"}
                         </Button>
                       </div>
                     </div>
@@ -371,7 +412,7 @@ export default function SellerDashboard() {
                           </td>
                           <td className="py-3 px-4">
                             <div className="flex gap-2">
-                              <button className="p-2 hover:bg-blue-100 rounded">
+                              <button onClick={() => handleEditProduct(product)} className="p-2 hover:bg-blue-100 rounded" aria-label={`Editar ${product.name}`}>
                                 <Edit className="h-4 w-4 text-blue-600" />
                               </button>
                               <button
