@@ -66,6 +66,8 @@ export default function SellerDashboard() {
     stock: "",
     category: "",
     description: "",
+    imageUrl: "",
+    isActive: true,
   });
 
   const handleAddProduct = () => {
@@ -75,13 +77,14 @@ export default function SellerDashboard() {
         name: formData.name,
         price: parseInt(formData.price),
         stock: parseInt(formData.stock),
+        imageUrl: formData.imageUrl,
         views: 0,
         sales: 0,
         rating: 0,
-        status: "active",
+        status: formData.isActive ? "active" : "inactive",
       };
       setProducts([...products, newProduct]);
-      setFormData({ name: "", price: "", stock: "", category: "", description: "" });
+      setFormData({ name: "", price: "", stock: "", category: "", description: "", imageUrl: "", isActive: true });
       setIsAddingProduct(false);
     }
   };
@@ -264,6 +267,39 @@ export default function SellerDashboard() {
                           rows={4}
                         />
                       </div>
+                      <div>
+                        <label htmlFor="product-image-url" className="block text-sm font-medium mb-2">
+                          URL de imagen del producto
+                        </label>
+                        <Input
+                          id="product-image-url"
+                          type="url"
+                          value={formData.imageUrl}
+                          onChange={(e) =>
+                            setFormData({ ...formData, imageUrl: e.target.value })
+                          }
+                          placeholder="https://ejemplo.com/imagen-producto.jpg"
+                        />
+                        <p className="text-xs text-slate-500 mt-1">
+                          Usa un enlace público que termine o apunte a una imagen.
+                        </p>
+                      </div>
+                      <label className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={formData.isActive}
+                          onChange={(e) =>
+                            setFormData({ ...formData, isActive: e.target.checked })
+                          }
+                          className="mt-1 h-4 w-4 accent-blue-600"
+                        />
+                        <span>
+                          <span className="block text-sm font-medium text-slate-800">Producto activo y visible</span>
+                          <span className="block text-xs text-slate-500 mt-1">
+                            Desmarca esta opción si el producto está en falta. No se elimina y podrás activarlo después.
+                          </span>
+                        </span>
+                      </label>
                       <div className="flex gap-3 justify-end">
                         <Button
                           variant="outline"

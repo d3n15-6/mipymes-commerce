@@ -338,4 +338,6 @@ La decisión es utilizarlo como referencia funcional y trasladar su lógica a Re
 
 - [x] Adaptar la vista React/TypeScript de checkout al contrato seguro y a la configuración pública de la tienda.
 
+- [x] Añadir al formulario de nuevo producto URL pública de imagen y checkbox de producto activo/inactivo; ampliar tRPC con validación de URL, stock y estado.
+
 - [x] Validar esta fase con typecheck, 17 pruebas Vitest, build de producción y `git diff --check`.

@@ -170,8 +170,9 @@ export const appRouter = router({
         description: z.string().optional(),
         price: z.number(),
         categoryId: z.number(),
-        imageUrl: z.string().optional(),
-        stock: z.number().optional(),
+        imageUrl: z.string().url().max(2000).optional().or(z.literal("")),
+        stock: z.number().int().nonnegative().optional(),
+        isActive: z.boolean().default(true),
       }))
       .mutation(async ({ ctx, input }) => {
         if (ctx.user.role !== 'seller') throw new Error("Only sellers can create products");
@@ -181,7 +182,7 @@ export const appRouter = router({
         await createProduct({
           ...input,
           sellerId: ctx.user.id,
-          isActive: 1,
+          isActive: input.isActive ? 1 : 0,
         });
         return { success: true };
       }),
@@ -191,8 +192,9 @@ export const appRouter = router({
         name: z.string().optional(),
         description: z.string().optional(),
         price: z.number().optional(),
-        imageUrl: z.string().optional(),
-        stock: z.number().optional(),
+        imageUrl: z.string().url().max(2000).optional().or(z.literal("")),
+        stock: z.number().int().nonnegative().optional(),
+        isActive: z.boolean().optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         const product = await getProductById(input.id);
@@ -200,7 +202,10 @@ export const appRouter = router({
         if (product.sellerId !== ctx.user.id) throw new Error("Unauthorized");
         const sellerProfile = await getSellerProfile(ctx.user.id);
         if (sellerProfile?.isBlocked === 1) throw new Error("Store is blocked");
-        await updateProduct(input.id, input);
+        await updateProduct(input.id, {
+          ...input,
+          isActive: input.isActive === undefined ? undefined : input.isActive ? 1 : 0,
+        });
         return { success: true };
       }),
   }),
