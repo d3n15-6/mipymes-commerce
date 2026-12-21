@@ -377,3 +377,13 @@ La decisión es utilizarlo como referencia funcional y trasladar su lógica a Re
 - [x] Actualizar la sesión después de crear el perfil para habilitar inmediatamente el acceso correcto.
 - [x] Reparar sesiones antiguas desde el servidor consultando el perfil real antes de aplicar permisos del marketplace.
 - [x] Validar con 19 pruebas Vitest, typecheck, build y `git diff --check`.
+
+## Fase 22: Notificaciones internas para comprador y vendedor
+
+- [x] Crear la tabla `notifications` y aplicar la migración aditiva `0010_internal_notifications.sql` en la base activa.
+- [x] Generar un aviso al vendedor cuando se crea una nueva orden.
+- [x] Generar avisos para comprador y vendedor cuando una orden cambia de estado.
+- [x] Exponer `notifications.list`, `unreadCount`, `markRead` y `markAllRead` con protección por usuario destinatario.
+- [x] Crear la página `/notifications` con estados de carga, error, vacío, lectura individual y lectura masiva.
+- [x] Añadir contador de no leídas y enlaces responsive en el Navbar.
+- [x] Cubrir el contrato tRPC con 20 pruebas Vitest y validar typecheck, build y `git diff --check`.

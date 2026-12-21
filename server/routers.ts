@@ -3,7 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, ADMIN_MODULES, ORDER_STATUSES } from "./db";
+import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES } from "./db";
 
 export const appRouter = router({
   system: systemRouter,
@@ -86,6 +86,20 @@ export const appRouter = router({
         await updateSellerProfile(ctx.user.id, input);
         return { success: true };
       }),
+  }),
+  notifications: router({
+    list: protectedProcedure.query(async ({ ctx }) => getNotifications(ctx.user.id)),
+    unreadCount: protectedProcedure.query(async ({ ctx }) => getUnreadNotificationCount(ctx.user.id)),
+    markRead: protectedProcedure
+      .input(z.object({ notificationId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        await markNotificationRead(input.notificationId, ctx.user.id);
+        return { success: true };
+      }),
+    markAllRead: protectedProcedure.mutation(async ({ ctx }) => {
+      await markAllNotificationsRead(ctx.user.id);
+      return { success: true };
+    }),
   }),
   admin: router({
     dashboard: adminProcedure.input(z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30) }).optional()).query(async ({ input }) => input?.days === 30 ? getAdminDashboard() : getAdminDashboardForPeriod(input?.days ?? 30)),

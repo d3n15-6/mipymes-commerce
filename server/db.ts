@@ -1,6 +1,6 @@
 import { eq, and, gte, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions } from "../drizzle/schema";
+import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -243,6 +243,43 @@ export async function getProductsByCategory(categoryId: number) {
   return await db.select().from(products).where(and(eq(products.categoryId, categoryId), eq(products.isActive, 1)));
 }
 
+export async function createNotification(data: Omit<InsertNotification, "id" | "createdAt" | "readAt">) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(notifications).values(data);
+}
+
+export async function getNotifications(recipientId: number, limit = 30) {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select().from(notifications)
+    .where(eq(notifications.recipientId, recipientId))
+    .orderBy(sql`${notifications.createdAt} DESC`)
+    .limit(limit);
+}
+
+export async function getUnreadNotificationCount(recipientId: number) {
+  const db = await getDb();
+  if (!db) return 0;
+  const result = await db.select({ count: sql<number>`COUNT(*)` }).from(notifications)
+    .where(and(eq(notifications.recipientId, recipientId), sql`${notifications.readAt} IS NULL`));
+  return Number(result[0]?.count ?? 0);
+}
+
+export async function markNotificationRead(notificationId: number, recipientId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(notifications).set({ readAt: new Date() })
+    .where(and(eq(notifications.id, notificationId), eq(notifications.recipientId, recipientId)));
+}
+
+export async function markAllNotificationsRead(recipientId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(notifications).set({ readAt: new Date() })
+    .where(and(eq(notifications.recipientId, recipientId), sql`${notifications.readAt} IS NULL`));
+}
+
 export async function getProductById(productId: number) {
   const db = await getDb();
   if (!db) return undefined;
@@ -459,6 +496,26 @@ export async function transitionOrderStatus(input: {
       actorId: input.actorId,
       note: input.note?.trim() || null,
     });
+    const statusLabel = ({
+      confirmed: "confirmada",
+      preparing: "en preparación",
+      shipped: "en camino",
+      delivered: "entregada",
+      cancelled: "cancelada",
+      refunded: "reembolsada",
+      completed: "completada",
+      pending: "pendiente",
+    } as Record<OrderStatus, string>)[input.nextStatus];
+    const notification = {
+      type: `order_${input.nextStatus}`,
+      title: `Orden #${input.orderId} actualizada`,
+      message: `La orden #${input.orderId} ahora está ${statusLabel}.`,
+      orderId: input.orderId,
+    };
+    await tx.insert(notifications).values([
+      { ...notification, recipientId: order.buyerId },
+      ...(order.sellerId === order.buyerId ? [] : [{ ...notification, recipientId: order.sellerId }]),
+    ]);
     const updated = await tx.select().from(orders).where(eq(orders.id, input.orderId)).limit(1);
     return updated[0];
   });
@@ -540,6 +597,13 @@ export async function createSecureOrder(input: {
       await tx.insert(inventoryMovements).values({ productId: item.product.id, orderId, movementType: "sale", quantity: -item.quantity, operationKey: `order:${input.idempotencyKey}:product:${item.product.id}` });
     }
     await tx.insert(orderStatusHistory).values({ orderId, fromStatus: null, toStatus: "pending", actorId: input.buyerId, note: "Orden creada" });
+    await tx.insert(notifications).values({
+      recipientId: input.sellerId,
+      type: "order_created",
+      title: "Nueva orden recibida",
+      message: `La orden #${orderId} requiere revisión en tu tienda.`,
+      orderId,
+    });
     const created = await tx.select().from(orders).where(eq(orders.id, orderId)).limit(1);
     return { order: created[0], created: true };
   });

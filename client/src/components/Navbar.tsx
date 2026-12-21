@@ -3,7 +3,8 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "wouter";
-import { ShoppingCart, Heart, Menu, X, Search, Star } from "lucide-react";
+import { ShoppingCart, Heart, Menu, X, Search, Star, Bell } from "lucide-react";
+import { trpc } from "@/lib/trpc";
 
 const categories = [
   "Electrónica",
@@ -18,6 +19,7 @@ const categories = [
 
 export default function Navbar() {
   const { user, logout } = useAuth();
+  const { data: unreadNotifications = 0 } = trpc.notifications.unreadCount.useQuery(undefined, { enabled: !!user });
   const [isOpen, setIsOpen] = useState(false);
   const [showCategories, setShowCategories] = useState(false);
 
@@ -82,6 +84,7 @@ export default function Navbar() {
                 </span>
               </a>
             </Link>
+            {user && <Link href="/notifications"><a className="p-2 hover:bg-slate-100 rounded-lg relative" aria-label="Notificaciones"><Bell className="h-5 w-5 text-slate-600" />{unreadNotifications > 0 && <span className="absolute top-0 right-0 bg-blue-600 text-white text-xs rounded-full min-w-5 h-5 px-1 flex items-center justify-center">{unreadNotifications > 9 ? "9+" : unreadNotifications}</span>}</a></Link>}
             <Link href="/cart">
               <a className="p-2 hover:bg-slate-100 rounded-lg relative">
                 <ShoppingCart className="h-5 w-5 text-slate-600" />
@@ -234,6 +237,11 @@ export default function Navbar() {
                 <Link href="/orders">
                   <a className="block text-slate-700 hover:text-slate-900 py-2">
                     Mis Órdenes
+                  </a>
+                </Link>
+                <Link href="/notifications">
+                  <a className="block text-slate-700 hover:text-slate-900 py-2">
+                    Notificaciones{unreadNotifications > 0 ? ` (${unreadNotifications})` : ""}
                   </a>
                 </Link>
                 {user.role === "seller" && (

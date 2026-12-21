@@ -171,3 +171,12 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Conservar la selección de rol durante el registro y refrescar la sesión al finalizar.
 - [x] Sincronizar sesiones antiguas desde el perfil real antes de evaluar el acceso al dashboard.
 - [x] Ejecutar typecheck, 19 pruebas Vitest, build y `git diff --check`.
+
+## Fase 22: Notificaciones internas
+
+- [x] Crear y aplicar `drizzle/0010_internal_notifications.sql` para la tabla `notifications`.
+- [x] Notificar al vendedor al recibir una orden.
+- [x] Notificar a comprador y vendedor en cada cambio de estado de una orden.
+- [x] Añadir procedimientos tRPC protegidos para listar, contar y marcar notificaciones como leídas.
+- [x] Crear la página `/notifications` y el contador responsive del Navbar.
+- [x] Validar con 20 pruebas Vitest, typecheck, build y `git diff --check`.

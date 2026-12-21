@@ -15,6 +15,7 @@ import PaymentSettings from "@/pages/PaymentSettings";
 import Checkout from "@/pages/Checkout";
 import OrderHistory from "@/pages/OrderHistory";
 import AdminDashboard from "@/pages/AdminDashboard";
+import Notifications from "@/pages/Notifications";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import AnalyticsTracker from "./components/AnalyticsTracker";
@@ -39,6 +40,7 @@ function Router() {
       <Route path="/payment-settings" component={PaymentSettings} />
       <Route path="/checkout" component={Checkout} />
       <Route path="/orders" component={OrderHistory} />
+      <Route path="/notifications" component={Notifications} />
       <Route path="/admin-dashboard" component={AdminDashboard} />
       <Route path="/404" component={NotFound} />
       {/* Final fallback route */}

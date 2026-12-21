@@ -54,4 +54,11 @@ describe("seller analytics router", () => {
     expect(appRouter.orders.getHistory).toBeDefined();
     expect(appRouter.orders.getHistory._def.type).toBe("query");
   });
+
+  it("exposes protected internal notification procedures", () => {
+    expect(appRouter.notifications.list._def.type).toBe("query");
+    expect(appRouter.notifications.unreadCount._def.type).toBe("query");
+    expect(appRouter.notifications.markRead._def.type).toBe("mutation");
+    expect(appRouter.notifications.markAllRead._def.type).toBe("mutation");
+  });
 });
