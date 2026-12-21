@@ -139,7 +139,7 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Validar transiciones según comprador, vendedor y administrador, con auditoría del actor, nota y fecha.
 - [x] Añadir controles de transición al panel de vendedor y etiquetas completas al historial del comprador.
 - [x] Exponer consulta protegida del historial de estados por orden.
-- [ ] Incorporar asignación de repartidor, aceptación de entrega y requisito de repartidor antes de pasar a `En camino`.
+- [x] Incorporar asignación de repartidor, aceptación de entrega y requisito de repartidor antes de pasar a `En camino`.
 - [x] Reponer stock de forma segura al cancelar una orden mediante movimiento idempotente y transacción.
 - [ ] Añadir vista de pedidos para vendedores y una vista futura de entregas si el marketplace administra reparto propio.
 
@@ -153,8 +153,8 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Notificar internamente al repartidor propio cuando recibe una nueva entrega.
 - [x] Mostrar asignaciones recientes, transportadora y código de seguimiento en el panel.
 - [x] Preparar migración aditiva `drizzle/0011_delivery_management.sql` sin aplicarla automáticamente.
-- [ ] Crear portal autenticado del repartidor para aceptar, recoger y marcar entregas como entregadas.
-- [ ] Integrar webhooks/API de transportadoras y seguimiento público por código.
+- [x] Crear portal autenticado del repartidor para aceptar, recoger y marcar entregas como entregadas.
+- [ ] Futuro: integrar webhooks/API de transportadoras y seguimiento público por código.
 - [ ] Añadir reglas de tarifa por departamento, peso, distancia y modalidad de envío.
 
 ### Rendimiento, seguridad y operación

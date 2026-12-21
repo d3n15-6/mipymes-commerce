@@ -400,3 +400,13 @@ La decisión es utilizarlo como referencia funcional y trasladar su lógica a Re
 - [x] Generar notificación interna de nueva entrega para el repartidor propio y registrar la asignación para transportadoras.
 - [x] Crear la migración aditiva `0011_delivery_management.sql`; no se ejecutó sobre la base activa en esta fase.
 - [x] Validar con typecheck, build y `git diff --check` antes de sincronizar `main`.
+
+## Fase 24: Portal operativo de repartidores
+
+- [x] Asociar entregas a la cuenta autenticada del repartidor mediante `deliveryDrivers.userId`.
+- [x] Crear la ruta `/driver-portal` con bandeja protegida de entregas asignadas.
+- [x] Permitir al repartidor aceptar la entrega, marcarla como recogida y confirmar la entrega.
+- [x] Validar server-side que cada repartidor solo opere asignaciones vinculadas a su cuenta.
+- [x] Actualizar la orden a `Entregada` cuando el repartidor confirma una orden que estaba `En camino`.
+- [x] Añadir navegación responsive `Mis Entregas` para cuentas con rol `driver`.
+- [x] Registrar el seguimiento mediante webhooks/API de transportadoras como trabajo futuro, sin implementarlo en esta fase.

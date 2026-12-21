@@ -509,6 +509,47 @@ export async function getDeliveryAssignmentsBySeller(sellerId: number) {
   return sqlRows(result);
 }
 
+export async function getDeliveryAssignmentsByDriverUser(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const result = await db.execute(sql`
+    SELECT da.*, o.totalAmount, o.status AS orderStatus, o.deliveryAddress, o.phone,
+      sp.businessName AS storeName, sc.name AS carrierName
+    FROM deliveryAssignments da
+    INNER JOIN deliveryDrivers dd ON dd.id = da.driverId
+    INNER JOIN orders o ON o.id = da.orderId
+    INNER JOIN sellerProfiles sp ON sp.userId = da.sellerId
+    LEFT JOIN shippingCarriers sc ON sc.id = da.carrierId
+    WHERE dd.userId = ${userId} AND dd.isActive = 1
+    ORDER BY da.createdAt DESC
+  `);
+  return sqlRows(result);
+}
+
+export async function updateDriverAssignmentStatus(input: { userId: number; assignmentId: number; status: "accepted" | "picked_up" | "delivered"; note?: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const rows = await db.execute(sql`
+    SELECT da.id, da.orderId, da.status AS assignmentStatus, o.status AS orderStatus
+    FROM deliveryAssignments da
+    INNER JOIN deliveryDrivers dd ON dd.id = da.driverId
+    INNER JOIN orders o ON o.id = da.orderId
+    WHERE da.id = ${input.assignmentId} AND dd.userId = ${input.userId} AND dd.isActive = 1
+    LIMIT 1
+  `);
+  const assignment = sqlRows(rows)[0];
+  if (!assignment) throw new Error("Entrega no encontrada para este repartidor");
+  const current = String(assignment.assignmentStatus);
+  const allowed: Record<string, string[]> = { notified: ["accepted"], accepted: ["picked_up"], picked_up: ["delivered"] };
+  if (!allowed[current]?.includes(input.status)) throw new Error(`Transición de entrega no permitida: ${current} → ${input.status}`);
+  if (input.status === "delivered" && String(assignment.orderStatus) === "shipped") {
+    await transitionOrderStatus({ orderId: Number(assignment.orderId), nextStatus: "delivered", actorId: input.userId, note: input.note ?? "Entrega confirmada por repartidor" });
+  }
+  const timestampColumn = input.status === "accepted" ? "acceptedAt" : input.status === "picked_up" ? "pickedUpAt" : "deliveredAt";
+  await db.execute(sql`UPDATE deliveryAssignments SET status = ${input.status}, ${sql.raw(timestampColumn)} = NOW(), notes = ${input.note?.trim() || null} WHERE id = ${input.assignmentId}`);
+  return { success: true, status: input.status };
+}
+
 export async function hasActiveDeliveryAssignment(orderId: number) {
   const db = await getDb();
   if (!db) return false;
