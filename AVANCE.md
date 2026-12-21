@@ -387,3 +387,16 @@ La decisión es utilizarlo como referencia funcional y trasladar su lógica a Re
 - [x] Crear la página `/notifications` con estados de carga, error, vacío, lectura individual y lectura masiva.
 - [x] Añadir contador de no leídas y enlaces responsive en el Navbar.
 - [x] Cubrir el contrato tRPC con 20 pruebas Vitest y validar typecheck, build y `git diff --check`.
+
+## Fase 23: Gestión de delivery y repartidores
+
+- [x] Añadir tablas para repartidores propios, transportadoras nacionales y asignaciones de entrega.
+- [x] Registrar repartidores por tienda con teléfono, vehículo, disponibilidad y departamentos de cobertura.
+- [x] Permitir registrar transportadoras configurables para envíos interdepartamentales y guardar código de seguimiento.
+- [x] Incorporar endpoints tRPC protegidos para consultar, registrar y asignar delivery sin cruzar tiendas.
+- [x] Permitir avisar una entrega únicamente después de que la orden esté confirmada o en preparación, como control posterior a la revisión del pago.
+- [x] Exigir una asignación activa de repartidor o transportadora antes de pasar una orden a `En camino`.
+- [x] Integrar la gestión visual en el panel del vendedor, junto a las órdenes y sus acciones de estado.
+- [x] Generar notificación interna de nueva entrega para el repartidor propio y registrar la asignación para transportadoras.
+- [x] Crear la migración aditiva `0011_delivery_management.sql`; no se ejecutó sobre la base activa en esta fase.
+- [x] Validar con typecheck, build y `git diff --check` antes de sincronizar `main`.

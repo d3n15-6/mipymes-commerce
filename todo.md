@@ -143,6 +143,20 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Reponer stock de forma segura al cancelar una orden mediante movimiento idempotente y transacción.
 - [ ] Añadir vista de pedidos para vendedores y una vista futura de entregas si el marketplace administra reparto propio.
 
+## Fase 23: Gestión de delivery y repartidores
+
+- [x] Crear entidades de repartidores propios, transportadoras nacionales y asignaciones por orden.
+- [x] Registrar repartidores desde el panel del vendedor con contacto, vehículo, disponibilidad y cobertura.
+- [x] Registrar transportadoras configurables para envíos a otros departamentos del Paraguay.
+- [x] Avisar/asignar una orden solo después de la confirmación del pago o cuando esté en preparación.
+- [x] Bloquear el paso a `En camino` si no existe repartidor o transportadora asignada.
+- [x] Notificar internamente al repartidor propio cuando recibe una nueva entrega.
+- [x] Mostrar asignaciones recientes, transportadora y código de seguimiento en el panel.
+- [x] Preparar migración aditiva `drizzle/0011_delivery_management.sql` sin aplicarla automáticamente.
+- [ ] Crear portal autenticado del repartidor para aceptar, recoger y marcar entregas como entregadas.
+- [ ] Integrar webhooks/API de transportadoras y seguimiento público por código.
+- [ ] Añadir reglas de tarifa por departamento, peso, distancia y modalidad de envío.
+
 ### Rendimiento, seguridad y operación
 
 - [ ] Implementar paginación, filtros y búsqueda server-side para catálogos y pedidos; no cargar toda la tabla en el navegador.
