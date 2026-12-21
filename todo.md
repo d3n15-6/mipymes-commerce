@@ -114,6 +114,10 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Añadir al esquema del catálogo código/SKU y unidad de venta, manteniendo pendiente la UI completa de administración.
 - [x] Añadir al formulario de nuevo producto una URL pública de imagen y un checkbox para activar o desactivar su publicación.
 - [x] Añadir acciones de editar y eliminar del panel; eliminar oculta el producto del catálogo y conserva el registro mediante `isActive = 0`.
+- [x] Eliminar datos de demostración del panel vendedor y consultar productos activos/inactivos reales mediante `products.getMine`.
+- [x] Conectar creación, edición, reactivación y desactivación lógica a mutaciones tRPC con invalidación de consultas.
+- [x] Conectar categorías, perfil, métricas, órdenes y configuración de tienda a MySQL mediante tRPC.
+- [x] Mostrar estados de carga, error, vacío y etiqueta `Inactivo` en la administración del catálogo.
 - [ ] Añadir importación CSV/TSV desde el dashboard del vendedor con mapeo de columnas, separadores, decimales y reporte de errores.
 - [ ] Permitir actualización por código/SKU o nombre sin sobrescribir campos vacíos por accidente.
 - [x] Añadir movimientos de inventario idempotentes y validación atómica de stock durante checkout; quedan pendientes ajustes manuales y reservas separadas.

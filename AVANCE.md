@@ -343,3 +343,14 @@ La decisión es utilizarlo como referencia funcional y trasladar su lógica a Re
 - [x] Añadir edición de productos en el panel y eliminación lógica protegida mediante `products.delete`, conservando el registro y ocultándolo del catálogo con `isActive = 0`.
 
 - [x] Validar esta fase con typecheck, 17 pruebas Vitest, build de producción y `git diff --check`.
+
+## Fase 19: Panel de vendedor con datos reales
+
+- [x] Añadir `products.getMine`, protegido por rol, para administrar productos activos e inactivos del vendedor autenticado.
+- [x] Eliminar completamente `mockSellerData`, `mockProducts` y el estado local de productos de `SellerDashboard.tsx`.
+- [x] Conectar creación, edición y desactivación lógica de productos a mutaciones tRPC/MySQL, invalidando el catálogo después de cada cambio.
+- [x] Cargar categorías reales desde `products.getCategories` y enviar el `categoryId` real al crear productos.
+- [x] Mostrar métricas reales de `analytics.seller`, perfil real, órdenes reales y configuración real de `sellerStoreSettings`.
+- [x] Mostrar productos inactivos con etiqueta y permitir reactivarlos mediante edición; `products.delete` conserva la fila y usa `isActive = 0`.
+- [x] Añadir estados de carga, error y vacío para las consultas principales del dashboard.
+- [x] Validar con `pnpm check`, 17 pruebas Vitest, `pnpm build` y `git diff --check`.

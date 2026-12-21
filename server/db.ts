@@ -150,6 +150,12 @@ export async function getProductsBySeller(sellerId: number) {
   return await db.select().from(products).where(and(eq(products.sellerId, sellerId), eq(products.isActive, 1)));
 }
 
+export async function getAllProductsBySeller(sellerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select().from(products).where(eq(products.sellerId, sellerId));
+}
+
 export async function getPublicSellerStore(sellerId: number) {
   const [profile, sellerProducts] = await Promise.all([
     getSellerProfile(sellerId),
