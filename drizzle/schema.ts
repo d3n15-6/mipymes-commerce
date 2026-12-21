@@ -16,7 +16,7 @@ export const users = mysqlTable("users", {
   name: text("name"),
   email: varchar("email", { length: 320 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
-  role: mysqlEnum("role", ["user", "admin", "buyer", "seller"]).default("buyer").notNull(),
+  role: mysqlEnum("role", ["user", "admin", "buyer", "seller", "driver"]).default("buyer").notNull(),
   adminLevel: varchar("adminLevel", { length: 30 }).default("analyst").notNull(),
   isBlocked: int("isBlocked").default(0).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -273,6 +273,62 @@ export const orders = mysqlTable("orders", {
 
 export type Order = typeof orders.$inferSelect;
 export type InsertOrder = typeof orders.$inferInsert;
+
+/** Repartidores gestionados por una tienda para entregas locales. */
+export const deliveryDrivers = mysqlTable("deliveryDrivers", {
+  id: int("id").autoincrement().primaryKey(),
+  sellerId: int("sellerId").notNull(),
+  userId: int("userId"),
+  name: varchar("name", { length: 160 }).notNull(),
+  phone: varchar("phone", { length: 30 }).notNull(),
+  vehicleType: varchar("vehicleType", { length: 40 }).default("motocicleta").notNull(),
+  vehiclePlate: varchar("vehiclePlate", { length: 30 }),
+  coverageDepartments: varchar("coverageDepartments", { length: 500 }),
+  isAvailable: int("isAvailable").default(1).notNull(),
+  isActive: int("isActive").default(1).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type DeliveryDriver = typeof deliveryDrivers.$inferSelect;
+export type InsertDeliveryDriver = typeof deliveryDrivers.$inferInsert;
+
+/** Transportadoras externas habilitadas para envíos interdepartamentales. */
+export const shippingCarriers = mysqlTable("shippingCarriers", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 160 }).notNull(),
+  phone: varchar("phone", { length: 30 }),
+  trackingUrl: text("trackingUrl"),
+  coverageDepartments: varchar("coverageDepartments", { length: 500 }),
+  isActive: int("isActive").default(1).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ShippingCarrier = typeof shippingCarriers.$inferSelect;
+export type InsertShippingCarrier = typeof shippingCarriers.$inferInsert;
+
+/** Asignación de una orden a un repartidor propio o a una transportadora. */
+export const deliveryAssignments = mysqlTable("deliveryAssignments", {
+  id: int("id").autoincrement().primaryKey(),
+  orderId: int("orderId").notNull().unique(),
+  sellerId: int("sellerId").notNull(),
+  deliveryType: varchar("deliveryType", { length: 30 }).notNull(),
+  driverId: int("driverId"),
+  carrierId: int("carrierId"),
+  status: varchar("status", { length: 30 }).default("notified").notNull(),
+  trackingCode: varchar("trackingCode", { length: 120 }),
+  notifiedAt: timestamp("notifiedAt"),
+  acceptedAt: timestamp("acceptedAt"),
+  pickedUpAt: timestamp("pickedUpAt"),
+  deliveredAt: timestamp("deliveredAt"),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type DeliveryAssignment = typeof deliveryAssignments.$inferSelect;
+export type InsertDeliveryAssignment = typeof deliveryAssignments.$inferInsert;
 
 /**
  * Order items table to track individual products in an order.

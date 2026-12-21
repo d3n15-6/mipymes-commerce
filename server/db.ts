@@ -1,6 +1,6 @@
 import { eq, and, gte, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions } from "../drizzle/schema";
+import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions, deliveryDrivers, InsertDeliveryDriver, shippingCarriers, InsertShippingCarrier, deliveryAssignments } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -465,6 +465,105 @@ export async function getOrdersBySeller(sellerId: number) {
   const db = await getDb();
   if (!db) return [];
   return await db.select().from(orders).where(eq(orders.sellerId, sellerId));
+}
+
+export async function getDeliveryDriversBySeller(sellerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(deliveryDrivers).where(and(eq(deliveryDrivers.sellerId, sellerId), eq(deliveryDrivers.isActive, 1)));
+}
+
+export async function createDeliveryDriver(sellerId: number, data: Omit<InsertDeliveryDriver, "id" | "sellerId" | "createdAt" | "updatedAt">) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(deliveryDrivers).values({ ...data, sellerId });
+  return Number((result as any).insertId);
+}
+
+export async function getShippingCarriers() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(shippingCarriers).where(eq(shippingCarriers.isActive, 1));
+}
+
+export async function createShippingCarrier(data: Omit<InsertShippingCarrier, "id" | "createdAt" | "updatedAt">) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(shippingCarriers).values(data);
+  return Number((result as any).insertId);
+}
+
+export async function getDeliveryAssignmentsBySeller(sellerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const result = await db.execute(sql`
+    SELECT da.*, o.totalAmount, o.status AS orderStatus, o.deliveryAddress, o.phone,
+      dd.name AS driverName, dd.phone AS driverPhone, sc.name AS carrierName
+    FROM deliveryAssignments da
+    INNER JOIN orders o ON o.id = da.orderId
+    LEFT JOIN deliveryDrivers dd ON dd.id = da.driverId
+    LEFT JOIN shippingCarriers sc ON sc.id = da.carrierId
+    WHERE da.sellerId = ${sellerId}
+    ORDER BY da.createdAt DESC
+  `);
+  return sqlRows(result);
+}
+
+export async function hasActiveDeliveryAssignment(orderId: number) {
+  const db = await getDb();
+  if (!db) return false;
+  const rows = await db.select({ id: deliveryAssignments.id }).from(deliveryAssignments)
+    .where(and(eq(deliveryAssignments.orderId, orderId), inArray(deliveryAssignments.status, ["notified", "accepted", "picked_up"]))).limit(1);
+  return rows.length > 0;
+}
+
+export async function assignDelivery(input: {
+  sellerId: number;
+  orderId: number;
+  deliveryType: "local_driver" | "carrier";
+  driverId?: number;
+  carrierId?: number;
+  trackingCode?: string;
+  notes?: string;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db.transaction(async tx => {
+    const orderRows = await tx.select().from(orders).where(and(eq(orders.id, input.orderId), eq(orders.sellerId, input.sellerId))).limit(1);
+    const order = orderRows[0];
+    if (!order) throw new Error("Orden no encontrada o no pertenece a tu tienda");
+    if (!("confirmed" === order.status || "preparing" === order.status)) throw new Error("El pago debe estar confirmado antes de avisar al delivery");
+    if (input.deliveryType === "local_driver") {
+      if (!input.driverId) throw new Error("Selecciona un repartidor");
+      const drivers = await tx.select().from(deliveryDrivers).where(and(eq(deliveryDrivers.id, input.driverId), eq(deliveryDrivers.sellerId, input.sellerId), eq(deliveryDrivers.isActive, 1), eq(deliveryDrivers.isAvailable, 1))).limit(1);
+      if (!drivers[0]) throw new Error("El repartidor no está disponible para esta tienda");
+    } else {
+      if (!input.carrierId) throw new Error("Selecciona una transportadora");
+      const carriers = await tx.select().from(shippingCarriers).where(and(eq(shippingCarriers.id, input.carrierId), eq(shippingCarriers.isActive, 1))).limit(1);
+      if (!carriers[0]) throw new Error("La transportadora no está disponible");
+    }
+    const existing = await tx.select({ id: deliveryAssignments.id }).from(deliveryAssignments).where(eq(deliveryAssignments.orderId, input.orderId)).limit(1);
+    const assignmentData = {
+      sellerId: input.sellerId,
+      deliveryType: input.deliveryType,
+      driverId: input.deliveryType === "local_driver" ? input.driverId ?? null : null,
+      carrierId: input.deliveryType === "carrier" ? input.carrierId ?? null : null,
+      status: "notified",
+      trackingCode: input.trackingCode?.trim() || null,
+      notifiedAt: new Date(),
+      notes: input.notes?.trim() || null,
+    } as const;
+    if (existing[0]) await tx.update(deliveryAssignments).set(assignmentData).where(eq(deliveryAssignments.orderId, input.orderId));
+    else await tx.insert(deliveryAssignments).values({ orderId: input.orderId, ...assignmentData });
+    await tx.insert(notifications).values({
+      recipientId: input.deliveryType === "local_driver" ? input.driverId! : input.sellerId,
+      type: "delivery_assigned",
+      title: `Nueva entrega asignada #${input.orderId}`,
+      message: input.deliveryType === "local_driver" ? `Tienes una nueva entrega para la orden #${input.orderId}.` : `La orden #${input.orderId} fue enviada a la transportadora seleccionada.`,
+      orderId: input.orderId,
+    });
+    return { success: true };
+  });
 }
 
 export async function getOrderStatusHistory(orderId: number) {
