@@ -375,4 +375,5 @@ La decisión es utilizarlo como referencia funcional y trasladar su lógica a Re
 - [x] Redirigir compradores al marketplace, vendedores a `/seller-dashboard`, administradores a `/admin-dashboard` y cuentas sin perfil a `/register`.
 - [x] Conservar la elección Cliente/Vendedor al pasar del login al registro.
 - [x] Actualizar la sesión después de crear el perfil para habilitar inmediatamente el acceso correcto.
+- [x] Reparar sesiones antiguas desde el servidor consultando el perfil real antes de aplicar permisos del marketplace.
 - [x] Validar con 19 pruebas Vitest, typecheck, build y `git diff --check`.

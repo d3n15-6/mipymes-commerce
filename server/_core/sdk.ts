@@ -311,6 +311,19 @@ class SDKServer {
       throw ForbiddenError("User not found");
     }
 
+    // A profile is the source of truth for marketplace access. This also
+    // repairs legacy sessions whose users.role remained "user" after the
+    // seller or buyer profile was created.
+    if (user.role !== "admin") {
+      const sellerProfile = await db.getSellerProfile(user.id);
+      const buyerProfile = sellerProfile ? undefined : await db.getBuyerProfile(user.id);
+      const profileRole = sellerProfile ? "seller" : buyerProfile ? "buyer" : "user";
+      if (user.role !== profileRole) {
+        await db.setUserRole(user.id, profileRole);
+        user = { ...user, role: profileRole };
+      }
+    }
+
     await db.upsertUser({
       openId: user.openId,
       lastSignedIn: signedInAt,

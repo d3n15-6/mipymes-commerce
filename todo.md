@@ -169,4 +169,5 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Sincronizar el rol persistente con el perfil registrado: `buyer` o `seller`.
 - [x] Redirigir cada cuenta a su espacio correcto después del callback OAuth.
 - [x] Conservar la selección de rol durante el registro y refrescar la sesión al finalizar.
+- [x] Sincronizar sesiones antiguas desde el perfil real antes de evaluar el acceso al dashboard.
 - [x] Ejecutar typecheck, 19 pruebas Vitest, build y `git diff --check`.
