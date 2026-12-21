@@ -135,10 +135,12 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 
 ### Estados de pedido y repartidores
 
-- [ ] Definir una máquina de estados persistente para `Pendiente`, `Confirmado`, `Preparando`, `En camino`, `Entregado` y `Cancelado`.
-- [ ] Validar transiciones según comprador, vendedor, repartidor y administrador, con auditoría del actor y fecha.
+- [x] Definir una máquina de estados persistente para `Pendiente`, `Confirmado`, `Preparando`, `En camino`, `Entregado`, `Cancelado` y `Reembolsado`.
+- [x] Validar transiciones según comprador, vendedor y administrador, con auditoría del actor, nota y fecha.
+- [x] Añadir controles de transición al panel de vendedor y etiquetas completas al historial del comprador.
+- [x] Exponer consulta protegida del historial de estados por orden.
 - [ ] Incorporar asignación de repartidor, aceptación de entrega y requisito de repartidor antes de pasar a `En camino`.
-- [ ] Reponer stock de forma segura al cancelar una orden, evitando doble reposición por reintentos.
+- [x] Reponer stock de forma segura al cancelar una orden mediante movimiento idempotente y transacción.
 - [ ] Añadir vista de pedidos para vendedores y una vista futura de entregas si el marketplace administra reparto propio.
 
 ### Rendimiento, seguridad y operación

@@ -32,11 +32,16 @@ export default function OrderHistory() {
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'completed':
+      case 'delivered':
         return <CheckCircle className="h-5 w-5 text-green-600" />;
       case 'cancelled':
         return <XCircle className="h-5 w-5 text-red-600" />;
       case 'pending':
         return <Clock className="h-5 w-5 text-yellow-600" />;
+      case 'confirmed':
+      case 'preparing':
+      case 'shipped':
+        return <Package className="h-5 w-5 text-blue-600" />;
       default:
         return <Package className="h-5 w-5 text-slate-600" />;
     }
@@ -45,11 +50,18 @@ export default function OrderHistory() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'completed':
+      case 'delivered':
         return <Badge className="bg-green-100 text-green-800">Completada</Badge>;
       case 'cancelled':
         return <Badge className="bg-red-100 text-red-800">Cancelada</Badge>;
       case 'pending':
         return <Badge className="bg-yellow-100 text-yellow-800">Pendiente</Badge>;
+      case 'confirmed':
+        return <Badge className="bg-blue-100 text-blue-800">Confirmada</Badge>;
+      case 'preparing':
+        return <Badge className="bg-indigo-100 text-indigo-800">Preparando</Badge>;
+      case 'shipped':
+        return <Badge className="bg-purple-100 text-purple-800">En camino</Badge>;
       case 'refunded':
         return <Badge className="bg-blue-100 text-blue-800">Reembolsada</Badge>;
       default:

@@ -354,3 +354,15 @@ La decisión es utilizarlo como referencia funcional y trasladar su lógica a Re
 - [x] Mostrar productos inactivos con etiqueta y permitir reactivarlos mediante edición; `products.delete` conserva la fila y usa `isActive = 0`.
 - [x] Añadir estados de carga, error y vacío para las consultas principales del dashboard.
 - [x] Validar con `pnpm check`, 17 pruebas Vitest, `pnpm build` y `git diff --check`.
+
+## Fase 20: Máquina de estados de pedidos y reposición de stock
+
+- [x] Definir transiciones válidas `Pendiente → Confirmada → Preparando → En camino → Entregada`.
+- [x] Mantener compatibilidad con estados históricos `completed` y `refunded`.
+- [x] Restringir transiciones por rol: el vendedor administra sus órdenes, el comprador solo cancela sus órdenes pendientes y el administrador puede operar órdenes autorizadas.
+- [x] Registrar cada cambio en `orderStatusHistory` con estado anterior, nuevo estado, actor, nota y fecha.
+- [x] Reponer stock al cancelar dentro de la misma transacción que cambia el estado.
+- [x] Hacer la reposición idempotente mediante `inventoryMovements.operationKey`, evitando doble reposición ante reintentos.
+- [x] Exponer `orders.getHistory` para consultar la trazabilidad de una orden autorizada.
+- [x] Añadir controles de transición al panel del vendedor y etiquetas actualizadas en el historial del comprador.
+- [x] Cubrir el contrato de estados y endpoints; validar con 19 pruebas Vitest, typecheck, build y `git diff --check`.

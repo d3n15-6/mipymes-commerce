@@ -355,6 +355,20 @@ export async function updatePaymentConfig(sellerId: number, config: Partial<Omit
 }
 
 // Orders queries
+export const ORDER_STATUSES = ["pending", "confirmed", "preparing", "shipped", "delivered", "completed", "cancelled", "refunded"] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
+  pending: ["confirmed", "cancelled"],
+  confirmed: ["preparing", "cancelled"],
+  preparing: ["shipped", "cancelled"],
+  shipped: ["delivered"],
+  delivered: ["refunded"],
+  completed: ["refunded"],
+  cancelled: [],
+  refunded: [],
+};
+
 export async function createOrder(order: InsertOrder) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
@@ -381,10 +395,67 @@ export async function getOrdersBySeller(sellerId: number) {
   return await db.select().from(orders).where(eq(orders.sellerId, sellerId));
 }
 
-export async function updateOrderStatus(orderId: number, status: string) {
+export async function getOrderStatusHistory(orderId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select().from(orderStatusHistory).where(eq(orderStatusHistory.orderId, orderId));
+}
+
+export async function transitionOrderStatus(input: {
+  orderId: number;
+  nextStatus: OrderStatus;
+  actorId: number;
+  note?: string;
+}) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  await db.update(orders).set({ status }).where(eq(orders.id, orderId));
+
+  return db.transaction(async (tx) => {
+    const currentRows = await tx.select().from(orders).where(eq(orders.id, input.orderId)).limit(1);
+    const order = currentRows[0];
+    if (!order) throw new Error("Order not found");
+    const currentStatus = (order.status ?? "pending") as OrderStatus;
+    if (!ORDER_STATUSES.includes(currentStatus) || !ORDER_STATUSES.includes(input.nextStatus)) {
+      throw new Error("Estado de orden no válido");
+    }
+    if (!ORDER_STATUS_TRANSITIONS[currentStatus].includes(input.nextStatus)) {
+      throw new Error(`Transición no permitida: ${currentStatus} → ${input.nextStatus}`);
+    }
+
+    if (input.nextStatus === "cancelled") {
+      const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, input.orderId));
+      for (const item of items) {
+        const operationKey = `order:${input.orderId}:cancel-release:product:${item.productId}`;
+        const existingMovement = await tx.select({ id: inventoryMovements.id })
+          .from(inventoryMovements)
+          .where(eq(inventoryMovements.operationKey, operationKey))
+          .limit(1);
+        if (existingMovement.length > 0) continue;
+
+        await tx.update(products)
+          .set({ stock: sql`${products.stock} + ${item.quantity}` })
+          .where(eq(products.id, item.productId));
+        await tx.insert(inventoryMovements).values({
+          productId: item.productId,
+          orderId: input.orderId,
+          movementType: "cancel_release",
+          quantity: item.quantity,
+          operationKey,
+        });
+      }
+    }
+
+    await tx.update(orders).set({ status: input.nextStatus }).where(eq(orders.id, input.orderId));
+    await tx.insert(orderStatusHistory).values({
+      orderId: input.orderId,
+      fromStatus: currentStatus,
+      toStatus: input.nextStatus,
+      actorId: input.actorId,
+      note: input.note?.trim() || null,
+    });
+    const updated = await tx.select().from(orders).where(eq(orders.id, input.orderId)).limit(1);
+    return updated[0];
+  });
 }
 
 // Order Items queries

@@ -3,7 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, updateOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, ADMIN_MODULES } from "./db";
+import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, ADMIN_MODULES, ORDER_STATUSES } from "./db";
 
 export const appRouter = router({
   system: systemRouter,
@@ -356,6 +356,16 @@ export const appRouter = router({
         }
         return order;
       }),
+    getHistory: protectedProcedure
+      .input(z.object({ orderId: z.number().int().positive() }))
+      .query(async ({ ctx, input }) => {
+        const order = await getOrderById(input.orderId);
+        if (!order) throw new Error("Order not found");
+        if (order.buyerId !== ctx.user.id && order.sellerId !== ctx.user.id && ctx.user.role !== "admin") {
+          throw new Error("Unauthorized");
+        }
+        return await getOrderStatusHistory(input.orderId);
+      }),
     create: protectedProcedure
       .input(z.object({
         sellerId: z.number(),
@@ -386,14 +396,23 @@ export const appRouter = router({
     updateStatus: protectedProcedure
       .input(z.object({
         orderId: z.number(),
-        status: z.enum(['pending', 'completed', 'cancelled', 'refunded']),
+        status: z.enum(ORDER_STATUSES),
+        note: z.string().trim().max(500).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         const order = await getOrderById(input.orderId);
         if (!order) throw new Error("Order not found");
-        if (order.sellerId !== ctx.user.id) throw new Error("Unauthorized");
-        await updateOrderStatus(input.orderId, input.status);
-        return { success: true };
+        if (ctx.user.role === "buyer") {
+          if (order.buyerId !== ctx.user.id || input.status !== "cancelled" || order.status !== "pending") {
+            throw new Error("Los compradores solo pueden cancelar sus órdenes pendientes");
+          }
+        } else if (ctx.user.role === "seller") {
+          if (order.sellerId !== ctx.user.id) throw new Error("Unauthorized");
+        } else if (ctx.user.role !== "admin") {
+          throw new Error("Unauthorized");
+        }
+        const updated = await transitionOrderStatus({ orderId: input.orderId, nextStatus: input.status, actorId: ctx.user.id, note: input.note });
+        return { success: true, order: updated };
       }),
   }),
 });

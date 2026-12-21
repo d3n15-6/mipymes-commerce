@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { appRouter } from "./routers";
+import { ORDER_STATUS_TRANSITIONS } from "./db";
 
 const contextFor = (role: "buyer" | "seller") => ({
   req: {} as any,
@@ -36,5 +37,21 @@ describe("seller analytics router", () => {
   it("requires at least one persisted order item", async () => {
     const caller = appRouter.createCaller(contextFor("buyer"));
     await expect(caller.orders.create({ sellerId: 1, totalAmount: 1000, items: [] })).rejects.toThrow();
+  });
+
+  it("defines the operational order lifecycle and terminal states", () => {
+    expect(ORDER_STATUS_TRANSITIONS.pending).toEqual(["confirmed", "cancelled"]);
+    expect(ORDER_STATUS_TRANSITIONS.confirmed).toEqual(["preparing", "cancelled"]);
+    expect(ORDER_STATUS_TRANSITIONS.preparing).toEqual(["shipped", "cancelled"]);
+    expect(ORDER_STATUS_TRANSITIONS.shipped).toEqual(["delivered"]);
+    expect(ORDER_STATUS_TRANSITIONS.cancelled).toEqual([]);
+    expect(ORDER_STATUS_TRANSITIONS.refunded).toEqual([]);
+  });
+
+  it("exposes protected order status mutation and history query", () => {
+    expect(appRouter.orders.updateStatus).toBeDefined();
+    expect(appRouter.orders.updateStatus._def.type).toBe("mutation");
+    expect(appRouter.orders.getHistory).toBeDefined();
+    expect(appRouter.orders.getHistory._def.type).toBe("query");
   });
 });
