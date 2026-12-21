@@ -378,11 +378,10 @@ export const appRouter = router({
         if (ctx.user.role !== "seller") throw new Error("Only sellers can manage delivery");
         return { driverId: await createDeliveryDriver(ctx.user.id, { ...input, isAvailable: 1, isActive: 1 }) };
       }),
-    carriers: publicProcedure.query(() => getShippingCarriers()),
-    registerCarrier: protectedProcedure
+    carriers: protectedProcedure.query(() => getShippingCarriers()),
+    registerCarrier: adminProcedure
       .input(z.object({ name: z.string().trim().min(2).max(160), phone: z.string().trim().max(30).optional(), trackingUrl: z.string().url().max(2000).optional(), coverageDepartments: z.string().trim().max(500).optional() }))
-      .mutation(async ({ ctx, input }) => {
-        if (ctx.user.role !== "seller" && ctx.user.role !== "admin") throw new Error("Only sellers or administrators can register carriers");
+      .mutation(async ({ input }) => {
         return { carrierId: await createShippingCarrier({ ...input, isActive: 1 }) };
       }),
     assignments: protectedProcedure.query(async ({ ctx }) => {
