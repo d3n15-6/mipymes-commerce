@@ -189,6 +189,7 @@ export default function Navbar() {
                     </Link>
                   </>
                 )}
+                {user.role === "driver" && <Link href="/driver-portal"><a className="text-slate-700 hover:text-slate-900 whitespace-nowrap">Mis Entregas</a></Link>}
               </>
             ) : (
               <Link href="/register">
@@ -251,6 +252,7 @@ export default function Navbar() {
                     </a>
                   </Link>
                 )}
+                {user.role === "driver" && <Link href="/driver-portal"><a className="block text-slate-700 hover:text-slate-900 py-2">Mis Entregas</a></Link>}
               </>
             )}
             {!user && (

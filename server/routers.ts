@@ -3,7 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment } from "./db";
+import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, assignDelivery, hasActiveDeliveryAssignment } from "./db";
 
 export const appRouter = router({
   system: systemRouter,
@@ -376,6 +376,16 @@ export const appRouter = router({
       if (ctx.user.role !== "seller") throw new Error("Only sellers can manage delivery");
       return getDeliveryAssignmentsBySeller(ctx.user.id);
     }),
+    myAssignments: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== "driver") throw new Error("Only delivery drivers can access this portal");
+      return getDeliveryAssignmentsByDriverUser(ctx.user.id);
+    }),
+    updateAssignment: protectedProcedure
+      .input(z.object({ assignmentId: z.number().int().positive(), status: z.enum(["accepted", "picked_up", "delivered"]), note: z.string().trim().max(500).optional() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "driver") throw new Error("Only delivery drivers can update deliveries");
+        return updateDriverAssignmentStatus({ ...input, userId: ctx.user.id });
+      }),
     assign: protectedProcedure
       .input(z.object({ orderId: z.number().int().positive(), deliveryType: z.enum(["local_driver", "carrier"]), driverId: z.number().int().positive().optional(), carrierId: z.number().int().positive().optional(), trackingCode: z.string().trim().max(120).optional(), notes: z.string().trim().max(500).optional() }))
       .mutation(async ({ ctx, input }) => {
