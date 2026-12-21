@@ -12,6 +12,14 @@ import { useLocation } from "wouter";
 export default function Register() {
   const [, navigate] = useLocation();
   const { user } = useAuth();
+  const utils = trpc.useUtils();
+  const [registerRole] = useState<"buyer" | "seller">(() => {
+    try {
+      return localStorage.getItem("mipymes-login-role") === "seller" ? "seller" : "buyer";
+    } catch {
+      return "buyer";
+    }
+  });
   const [buyerData, setBuyerData] = useState({
     phone: "",
     address: "",
@@ -32,7 +40,8 @@ export default function Register() {
   });
 
   const registerBuyerMutation = trpc.auth.registerBuyer.useMutation({
-    onSuccess: () => {
+    onSuccess: async () => {
+      await utils.auth.me.invalidate();
       toast.success("Perfil de comprador creado exitosamente");
       navigate("/");
     },
@@ -42,7 +51,8 @@ export default function Register() {
   });
 
   const registerSellerMutation = trpc.auth.registerSeller.useMutation({
-    onSuccess: () => {
+    onSuccess: async () => {
+      await utils.auth.me.invalidate();
       toast.success("Perfil de vendedor creado exitosamente");
       navigate("/seller-dashboard");
     },
@@ -67,7 +77,7 @@ export default function Register() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 py-12 px-4">
       <div className="max-w-2xl mx-auto">
-        <Tabs defaultValue="buyer" className="w-full">
+        <Tabs defaultValue={registerRole} className="w-full">
           <TabsList className="grid w-full grid-cols-2 mb-8">
             <TabsTrigger value="buyer">Soy Comprador</TabsTrigger>
             <TabsTrigger value="seller">Soy Vendedor/MiPyME</TabsTrigger>

@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { ArrowLeft, Check, LogIn, ShieldCheck, Sparkles, Store } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, Check, LogIn, ShieldCheck, Sparkles, Store, UserRound } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { startLogin } from "@/const";
@@ -14,12 +14,26 @@ const benefits = [
 export default function Login() {
   const [, navigate] = useLocation();
   const { user, loading } = useAuth();
+  const [roleChoice, setRoleChoice] = useState<"buyer" | "seller">(() => {
+    try {
+      return localStorage.getItem("mipymes-login-role") === "seller" ? "seller" : "buyer";
+    } catch {
+      return "buyer";
+    }
+  });
 
   useEffect(() => {
-    if (user) navigate("/");
+    if (!user) return;
+    if (user.role === "seller") navigate("/seller-dashboard");
+    else if (user.role === "admin") navigate("/admin-dashboard");
+    else if (user.role === "buyer") navigate("/");
+    else navigate("/register");
   }, [navigate, user]);
 
   const handleLogin = () => {
+    try {
+      localStorage.setItem("mipymes-login-role", roleChoice);
+    } catch {}
     startLogin();
   };
 
@@ -79,8 +93,21 @@ export default function Login() {
                 <p className="mt-7 text-sm font-semibold uppercase tracking-[0.18em] text-blue-600">Bienvenido de nuevo</p>
                 <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">Inicia sesión en tu cuenta</h2>
                 <p className="mt-3 text-sm leading-6 text-slate-500">
-                  Accede de forma segura con tu cuenta Manus para continuar en MiPyMEs Market.
+                  Elige cómo utilizarás MiPyMEs Market. Después de autenticarte, el sistema abrirá automáticamente tu espacio según el perfil real de tu cuenta.
                 </p>
+              </div>
+
+              <div className="mt-6 grid grid-cols-2 gap-3" role="radiogroup" aria-label="Tipo de acceso">
+                <button type="button" onClick={() => setRoleChoice("buyer")} className={`rounded-2xl border p-4 text-left transition ${roleChoice === "buyer" ? "border-blue-600 bg-blue-50 ring-2 ring-blue-100" : "border-slate-200 bg-white hover:bg-slate-50"}`} aria-pressed={roleChoice === "buyer"}>
+                  <UserRound className={`h-5 w-5 ${roleChoice === "buyer" ? "text-blue-600" : "text-slate-500"}`} />
+                  <span className="mt-2 block text-sm font-semibold text-slate-900">Soy Cliente</span>
+                  <span className="mt-1 block text-xs text-slate-500">Comprar y seguir mis pedidos</span>
+                </button>
+                <button type="button" onClick={() => setRoleChoice("seller")} className={`rounded-2xl border p-4 text-left transition ${roleChoice === "seller" ? "border-blue-600 bg-blue-50 ring-2 ring-blue-100" : "border-slate-200 bg-white hover:bg-slate-50"}`} aria-pressed={roleChoice === "seller"}>
+                  <Store className={`h-5 w-5 ${roleChoice === "seller" ? "text-blue-600" : "text-slate-500"}`} />
+                  <span className="mt-2 block text-sm font-semibold text-slate-900">Soy Vendedor</span>
+                  <span className="mt-1 block text-xs text-slate-500">Administrar mi tienda</span>
+                </button>
               </div>
 
               <div className="mt-8 rounded-2xl border border-slate-200 bg-slate-50 p-5">

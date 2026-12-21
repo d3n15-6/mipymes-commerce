@@ -3,7 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, ADMIN_MODULES, ORDER_STATUSES } from "./db";
+import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, ADMIN_MODULES, ORDER_STATUSES } from "./db";
 
 export const appRouter = router({
   system: systemRouter,
@@ -29,6 +29,7 @@ export const appRouter = router({
         const existingProfile = await getBuyerProfile(ctx.user.id);
         if (existingProfile) throw new Error("Buyer profile already exists");
         await createBuyerProfile(ctx.user.id, input);
+        await setUserRole(ctx.user.id, "buyer");
         return { success: true };
       }),
     registerSeller: publicProcedure
@@ -48,6 +49,7 @@ export const appRouter = router({
         const existingProfile = await getSellerProfile(ctx.user.id);
         if (existingProfile) throw new Error("Seller profile already exists");
         await createSellerProfile(ctx.user.id, input);
+        await setUserRole(ctx.user.id, "seller");
         return { success: true };
       }),
     getBuyerProfile: protectedProcedure.query(async ({ ctx }) => {

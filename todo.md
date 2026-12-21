@@ -147,7 +147,7 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 
 - [ ] Implementar paginación, filtros y búsqueda server-side para catálogos y pedidos; no cargar toda la tabla en el navegador.
 - [ ] Añadir sincronización incremental o invalidación de caché únicamente cuando exista una necesidad medida; no duplicar CacheService en la base actual sin diseño.
-- [x] Aplicar idempotencia a la creación de pedidos mediante clave única y movimientos de inventario por operación; pagos, importaciones y estados quedan pendientes.
+- [x] Aplicar idempotencia a la creación de pedidos mediante clave única y movimientos de inventario por operación; pagos e importaciones quedan pendientes.
 - [ ] Añadir rate limiting y protección contra abuso en endpoints sensibles, manteniendo Manus OAuth como autenticación principal.
 - [ ] Validar y escapar texto, URLs, imágenes, CSV y campos de configuración para evitar inyección y fórmulas peligrosas.
 - [ ] Cifrar secretos de PagoPar y no exponer claves privadas en respuestas tRPC ni formularios reutilizables.
@@ -161,3 +161,12 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [ ] Reescribir importación, filtros, estados de pedidos y panel de métricas en componentes TypeScript probables y testeables.
 - [ ] Eliminar progresivamente la dependencia conceptual de `google.script.run`, `localStorage` como fuente principal y datos embebidos en HTML.
 - [x] Verificar esta fase con `pnpm check`, 17 pruebas Vitest, `pnpm build` y `git diff --check`.
+
+## Fase 21: Login y acceso por rol
+
+- [x] Añadir selección visual entre Cliente y Vendedor en `/login`.
+- [x] Mantener Manus OAuth como proveedor de autenticación y evitar un sistema paralelo de contraseñas.
+- [x] Sincronizar el rol persistente con el perfil registrado: `buyer` o `seller`.
+- [x] Redirigir cada cuenta a su espacio correcto después del callback OAuth.
+- [x] Conservar la selección de rol durante el registro y refrescar la sesión al finalizar.
+- [x] Ejecutar typecheck, 19 pruebas Vitest, build y `git diff --check`.

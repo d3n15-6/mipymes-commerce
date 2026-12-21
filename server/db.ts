@@ -99,6 +99,12 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
+export async function setUserRole(userId: number, role: "user" | "buyer" | "seller") {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(users).set({ role }).where(eq(users.id, userId));
+}
+
 export async function getBuyerProfile(userId: number) {
   const db = await getDb();
   if (!db) return undefined;

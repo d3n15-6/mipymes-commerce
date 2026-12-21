@@ -334,7 +334,7 @@ La decisión es utilizarlo como referencia funcional y trasladar su lógica a Re
 
 - [x] Integrar reglas server-side de checkout, pedido mínimo, envío gratis y stock atómico.
 
-- [ ] Integrar máquina de estados, asignación de repartidor y reposición segura al cancelar.
+- [x] Integrar máquina de estados y reposición segura al cancelar; la asignación de repartidor queda pendiente.
 
 - [x] Adaptar la vista React/TypeScript de checkout al contrato seguro y a la configuración pública de la tienda.
 
@@ -366,3 +366,13 @@ La decisión es utilizarlo como referencia funcional y trasladar su lógica a Re
 - [x] Exponer `orders.getHistory` para consultar la trazabilidad de una orden autorizada.
 - [x] Añadir controles de transición al panel del vendedor y etiquetas actualizadas en el historial del comprador.
 - [x] Cubrir el contrato de estados y endpoints; validar con 19 pruebas Vitest, typecheck, build y `git diff --check`.
+
+## Fase 21: Acceso por rol para clientes y vendedores
+
+- [x] Añadir selector visual `Soy Cliente` / `Soy Vendedor` en la página de login.
+- [x] Mantener Manus OAuth como autenticación segura, sin crear contraseñas paralelas ni credenciales almacenadas en texto plano.
+- [x] Sincronizar automáticamente `users.role` con el perfil buyer o seller después del registro y en cada nuevo inicio de sesión.
+- [x] Redirigir compradores al marketplace, vendedores a `/seller-dashboard`, administradores a `/admin-dashboard` y cuentas sin perfil a `/register`.
+- [x] Conservar la elección Cliente/Vendedor al pasar del login al registro.
+- [x] Actualizar la sesión después de crear el perfil para habilitar inmediatamente el acceso correcto.
+- [x] Validar con 19 pruebas Vitest, typecheck, build y `git diff --check`.

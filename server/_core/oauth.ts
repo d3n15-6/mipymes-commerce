@@ -48,6 +48,22 @@ export function registerOAuthRoutes(app: Express) {
         lastSignedIn: new Date(),
       });
 
+      const localUser = await db.getUserByOpenId(userInfo.openId);
+      let destination = "/register";
+      if (localUser && localUser.role !== "admin") {
+        const sellerProfile = await db.getSellerProfile(localUser.id);
+        const buyerProfile = await db.getBuyerProfile(localUser.id);
+        if (sellerProfile) {
+          await db.setUserRole(localUser.id, "seller");
+          destination = "/seller-dashboard";
+        } else if (buyerProfile) {
+          await db.setUserRole(localUser.id, "buyer");
+          destination = "/";
+        }
+      } else if (localUser?.role === "admin") {
+        destination = "/admin-dashboard";
+      }
+
       const sessionToken = await sdk.createSessionToken(userInfo.openId, {
         name: userInfo.name || "",
         expiresInMs: ONE_YEAR_MS,
@@ -56,7 +72,7 @@ export function registerOAuthRoutes(app: Express) {
       const cookieOptions = getSessionCookieOptions(req);
       res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
 
-      res.redirect(302, "/");
+      res.redirect(302, destination);
     } catch (error) {
       console.error("[OAuth] Callback failed", error);
       res.status(500).json({ error: "OAuth callback failed" });
