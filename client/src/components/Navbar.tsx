@@ -19,6 +19,8 @@ const categories = [
 
 export default function Navbar() {
   const { user, logout } = useAuth();
+  const { data: cartItems = [] } = trpc.cart.getItems.useQuery(undefined, { enabled: Boolean(user) });
+  const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const { data: unreadNotifications = 0 } = trpc.notifications.unreadCount.useQuery(undefined, { enabled: !!user });
   const [isOpen, setIsOpen] = useState(false);
   const [showCategories, setShowCategories] = useState(false);
@@ -79,18 +81,13 @@ export default function Navbar() {
             <Link href="/wishlist">
               <a className="p-2 hover:bg-slate-100 rounded-lg relative">
                 <Heart className="h-5 w-5 text-slate-600" />
-                <span className="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
-                  3
-                </span>
               </a>
             </Link>
             {user && <Link href="/notifications"><a className="p-2 hover:bg-slate-100 rounded-lg relative" aria-label="Notificaciones"><Bell className="h-5 w-5 text-slate-600" />{unreadNotifications > 0 && <span className="absolute top-0 right-0 bg-blue-600 text-white text-xs rounded-full min-w-5 h-5 px-1 flex items-center justify-center">{unreadNotifications > 9 ? "9+" : unreadNotifications}</span>}</a></Link>}
             <Link href="/cart">
               <a className="p-2 hover:bg-slate-100 rounded-lg relative">
                 <ShoppingCart className="h-5 w-5 text-slate-600" />
-                <span className="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
-                  1
-                </span>
+                {cartCount > 0 && <span className="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">{cartCount}</span>}
               </a>
             </Link>
 

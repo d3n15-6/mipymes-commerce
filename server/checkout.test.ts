@@ -52,3 +52,26 @@ describe.skipIf(!process.env.DATABASE_URL)("checkout y carrito", () => {
     await expect(api(buyer).cart.addItem({ productId })).rejects.toThrow();
   });
 });
+
+describe.skipIf(!process.env.DATABASE_URL)("catálogo y eliminación del carrito", () => {
+  it("publica el producto y solo el dueño puede quitarlo del carrito", async () => {
+    const run = Date.now();
+    const make = async (name: string, role: "buyer" | "seller") => {
+      await db.upsertUser({ openId: `${name}-${run}`, name });
+      const user = { ...(await db.getUserByOpenId(`${name}-${run}`))!, role };
+      return { user, api: appRouter.createCaller({ user, req: {} as any, res: {} as any }) };
+    };
+    const seller = await make("cat-v", "seller"), buyer = await make("cat-c", "buyer"), other = await make("cat-o", "buyer");
+    await db.createSellerProfile(seller.user.id, { businessName: `Tienda ${run}` });
+    await seller.api.products.create({ name: "Termo", price: 80000, categoryId: 1, stock: 2 });
+    const product = (await buyer.api.products.list()).find(p => p.sellerId === seller.user.id)!;
+    expect(product.name).toBe("Termo");
+    await expect(buyer.api.cart.addItem({ productId: product.id, quantity: 3 })).rejects.toThrow("stock");
+    await buyer.api.cart.addItem({ productId: product.id });
+    const [item] = await buyer.api.cart.getItems();
+    await other.api.cart.removeItem({ cartItemId: item.id });
+    expect(await buyer.api.cart.getItems()).toHaveLength(1);
+    await buyer.api.cart.removeItem({ cartItemId: item.id });
+    expect(await buyer.api.cart.getItems()).toHaveLength(0);
+  });
+});

@@ -314,7 +314,7 @@ export async function getCartItems(buyerId: number) {
   return await db.select({
     id: cartItems.id,
     productId: products.id,
-    quantity: cartItems.quantity,
+    quantity: sql<number>`coalesce(${cartItems.quantity}, 1)`.mapWith(Number),
     name: products.name,
     description: products.description,
     price: products.price,
@@ -329,10 +329,11 @@ export async function addToCart(buyerId: number, productId: number, quantity: nu
   if (!db) throw new Error("Database not available");
   await db.transaction(async (tx) => {
     // El bloqueo del producto serializa las altas simultáneas y evita filas duplicadas.
-    const [product] = await tx.select({ isActive: products.isActive }).from(products).where(eq(products.id, productId)).for("update");
+    const [product] = await tx.select({ isActive: products.isActive, stock: products.stock }).from(products).where(eq(products.id, productId)).for("update");
     if (!product || product.isActive !== 1) throw new Error("Producto no disponible");
-    const [existing] = await tx.select({ id: cartItems.id }).from(cartItems)
+    const [existing] = await tx.select({ id: cartItems.id, quantity: cartItems.quantity }).from(cartItems)
       .where(and(eq(cartItems.buyerId, buyerId), eq(cartItems.productId, productId))).limit(1).for("update");
+    if ((existing?.quantity ?? 0) + quantity > (product.stock ?? 0)) throw new Error("No hay stock suficiente");
     if (existing) {
       await tx.update(cartItems).set({ quantity: sql`${cartItems.quantity} + ${quantity}` }).where(eq(cartItems.id, existing.id));
     } else {
@@ -344,6 +345,9 @@ export async function addToCart(buyerId: number, productId: number, quantity: nu
 export async function updateCartItem(cartItemId: number, quantity: number, buyerId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
+  const [item] = await db.select({ stock: products.stock }).from(cartItems).innerJoin(products, eq(cartItems.productId, products.id))
+    .where(and(eq(cartItems.id, cartItemId), eq(cartItems.buyerId, buyerId)));
+  if (item && quantity > (item.stock ?? 0)) throw new Error("No hay stock suficiente");
   const result = await db.update(cartItems).set({ quantity }).where(and(eq(cartItems.id, cartItemId), eq(cartItems.buyerId, buyerId)));
   if (result[0].affectedRows !== 1) throw new Error("Producto no encontrado en tu carrito");
 }
@@ -367,11 +371,24 @@ export async function saveSellerStoreSettings(sellerId: number, data: Partial<Om
   return getSellerStoreSettings(sellerId);
 }
 
-export async function removeFromCart(cartItemId: number) {
+export async function removeFromCart(cartItemId: number, buyerId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  // Note: Drizzle doesn't have a delete method in this version, so we'll use raw query
-  // For now, we'll just mark it as deleted or handle it differently
+  await db.delete(cartItems).where(and(eq(cartItems.id, cartItemId), eq(cartItems.buyerId, buyerId)));
+}
+
+/** Productos visibles al público: activos y de tiendas no bloqueadas. */
+export async function getPublicProducts(productId?: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select({
+    id: products.id, name: products.name, description: products.description, price: products.price,
+    stock: products.stock, imageUrl: products.imageUrl, categoryId: products.categoryId,
+    sellerId: products.sellerId, sellerName: sellerProfiles.businessName,
+  }).from(products)
+    .innerJoin(sellerProfiles, eq(sellerProfiles.userId, products.sellerId))
+    .where(and(eq(products.isActive, 1), eq(sellerProfiles.isBlocked, 0), productId ? eq(products.id, productId) : undefined))
+    .orderBy(sql`${products.id} DESC`);
 }
 
 // Wishlist queries
