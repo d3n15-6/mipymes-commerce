@@ -300,6 +300,65 @@ export async function updateProduct(productId: number, data: Partial<InsertProdu
   await db.update(products).set(data).where(eq(products.id, productId));
 }
 
+export type BulkProductInput = {
+  rowNumber: number;
+  name: string;
+  sku?: string;
+  description?: string;
+  price?: number;
+  stock?: number;
+  category?: string;
+  imageUrl?: string;
+  isActive?: boolean;
+};
+
+export async function bulkImportProducts(sellerId: number, items: BulkProductInput[]) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [sellerProducts, categoryRows] = await Promise.all([
+    db.select().from(products).where(eq(products.sellerId, sellerId)),
+    db.select().from(categories),
+  ]);
+  const categoryByName = new Map(categoryRows.map(category => [category.name.trim().toLowerCase(), category.id]));
+  const categoryById = new Map(categoryRows.map(category => [String(category.id), category.id]));
+  const errors: Array<{ rowNumber: number; message: string }> = [];
+  let created = 0;
+  let updated = 0;
+  await db.transaction(async tx => {
+    for (const item of items) {
+      const name = item.name.trim();
+      if (!name) { errors.push({ rowNumber: item.rowNumber, message: "El nombre es obligatorio" }); continue; }
+      if (item.price !== undefined && (!Number.isFinite(item.price) || item.price < 0)) { errors.push({ rowNumber: item.rowNumber, message: "Precio inválido" }); continue; }
+      if (item.stock !== undefined && (!Number.isInteger(item.stock) || item.stock < 0)) { errors.push({ rowNumber: item.rowNumber, message: "Stock inválido" }); continue; }
+      if (item.imageUrl && !/^https?:\/\//i.test(item.imageUrl)) { errors.push({ rowNumber: item.rowNumber, message: "imageUrl debe iniciar con http:// o https://" }); continue; }
+      const normalizedSku = item.sku?.trim() || undefined;
+      const existing = sellerProducts.find(product => normalizedSku ? product.sku?.trim() === normalizedSku : product.name.trim().toLowerCase() === name.toLowerCase());
+      const categoryValue = item.category?.trim();
+      const categoryId = categoryValue ? categoryById.get(categoryValue) ?? categoryByName.get(categoryValue.toLowerCase()) : undefined;
+      if (categoryValue && !categoryId) { errors.push({ rowNumber: item.rowNumber, message: `Categoría no encontrada: ${categoryValue}` }); continue; }
+      if (!existing && (item.price === undefined || categoryId === undefined)) { errors.push({ rowNumber: item.rowNumber, message: "Para crear un producto se requieren precio y categoría" }); continue; }
+      const values: Record<string, unknown> = {};
+      if (normalizedSku) values.sku = normalizedSku;
+      if (item.description?.trim()) values.description = item.description.trim();
+      if (item.price !== undefined) values.price = item.price;
+      if (item.stock !== undefined) values.stock = item.stock;
+      if (categoryId !== undefined) values.categoryId = categoryId;
+      if (item.imageUrl?.trim()) values.imageUrl = item.imageUrl.trim();
+      if (item.isActive !== undefined) values.isActive = item.isActive ? 1 : 0;
+      if (existing) {
+        if (Object.keys(values).length === 0) { errors.push({ rowNumber: item.rowNumber, message: "No hay campos para actualizar" }); continue; }
+        await tx.update(products).set(values).where(and(eq(products.id, existing.id), eq(products.sellerId, sellerId)));
+        Object.assign(existing, values);
+        updated++;
+      } else {
+        await tx.insert(products).values({ sellerId, name, categoryId: categoryId!, price: item.price!, stock: item.stock ?? 0, sku: normalizedSku, description: item.description?.trim() || null, imageUrl: item.imageUrl?.trim() || null, isActive: item.isActive === false ? 0 : 1 });
+        created++;
+      }
+    }
+  });
+  return { created, updated, errors };
+}
+
 export async function softDeleteProduct(productId: number, sellerId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");

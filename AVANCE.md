@@ -410,3 +410,16 @@ La decisión es utilizarlo como referencia funcional y trasladar su lógica a Re
 - [x] Actualizar la orden a `Entregada` cuando el repartidor confirma una orden que estaba `En camino`.
 - [x] Añadir navegación responsive `Mis Entregas` para cuentas con rol `driver`.
 - [x] Registrar el seguimiento mediante webhooks/API de transportadoras como trabajo futuro, sin implementarlo en esta fase.
+
+## Fase 25: Importación masiva de productos
+
+- [x] Añadir carga de archivos CSV y TSV desde el panel del vendedor.
+- [x] Detectar automáticamente coma o tabulador y normalizar encabezados con alias en español e inglés.
+- [x] Validar nombre, precio, stock, URL de imagen, categoría y estado activo por fila.
+- [x] Resolver categorías por ID o nombre de categoría existente.
+- [x] Crear productos nuevos con los campos requeridos y limitar la carga a 1.000 filas.
+- [x] Actualizar por SKU; si no existe SKU, actualizar por nombre dentro de la tienda del vendedor.
+- [x] Conservar valores actuales cuando las celdas de actualización llegan vacías.
+- [x] Mostrar resumen de creados, actualizados y errores con número de fila.
+- [x] Invalidar el catálogo del vendedor después de una importación exitosa.
+- [x] Validar con typecheck, pruebas y build antes de sincronizar `main`.
