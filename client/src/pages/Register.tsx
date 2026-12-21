@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { startLogin } from "@/const";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,7 +12,7 @@ import { useLocation } from "wouter";
 
 export default function Register() {
   const [, navigate] = useLocation();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const utils = trpc.useUtils();
   const [registerRole] = useState<"buyer" | "seller">(() => {
     try {
@@ -66,14 +67,30 @@ export default function Register() {
     if (user?.role === "admin") navigate("/admin");
   }, [user, navigate]);
 
+  // Primero se crea la cuenta; la elección se recuerda para mostrar el formulario correcto al volver.
+  const continueAs = (role: "buyer" | "seller") => {
+    try {
+      localStorage.setItem("mipymes-login-role", role);
+      if (role === "seller") sessionStorage.setItem("mipymes-wants-seller", "1");
+      else sessionStorage.removeItem("mipymes-wants-seller");
+    } catch {}
+    startLogin();
+  };
+
+  if (loading) return null;
+
   if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 p-4">
         <Card className="w-full max-w-md">
           <CardHeader>
-            <CardTitle>Acceso requerido</CardTitle>
-            <CardDescription>Debes iniciar sesión para crear un perfil</CardDescription>
+            <CardTitle>Crea tu cuenta</CardTitle>
+            <CardDescription>Elige cómo vas a usar MiPyMEs Market. Primero crearás tu cuenta y después completarás tus datos.</CardDescription>
           </CardHeader>
+          <CardContent className="space-y-3">
+            <Button className="w-full" size="lg" onClick={() => continueAs("seller")}>Soy vendedor / MiPyME</Button>
+            <Button className="w-full" size="lg" variant="outline" onClick={() => continueAs("buyer")}>Soy comprador</Button>
+          </CardContent>
         </Card>
       </div>
     );
