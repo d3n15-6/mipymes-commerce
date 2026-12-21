@@ -1,3 +1,5 @@
+import { trpc } from "@/lib/trpc";
+import ProductCard from "@/components/ProductCard";
 import { Link } from "wouter";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -44,46 +46,10 @@ const featuredMipymes = [
   },
 ];
 
-const featuredProducts = [
-  {
-    id: 1,
-    name: "Laptop Gaming",
-    price: 1200000,
-    seller: "TechStore",
-    rating: 4.6,
-    image: "💻",
-    discount: 15,
-  },
-  {
-    id: 2,
-    name: "Cámara Digital",
-    price: 450000,
-    seller: "Photography Pro",
-    rating: 4.8,
-    image: "📷",
-    discount: 10,
-  },
-  {
-    id: 3,
-    name: "Auriculares Inalámbricos",
-    price: 180000,
-    seller: "Audio Store",
-    rating: 4.7,
-    image: "🎧",
-    discount: 20,
-  },
-  {
-    id: 4,
-    name: "Reloj Inteligente",
-    price: 280000,
-    seller: "Tech Gadgets",
-    rating: 4.5,
-    image: "⌚",
-    discount: 12,
-  },
-];
 
 export default function Home() {
+  const { data: allProducts = [] } = trpc.products.list.useQuery();
+  const featuredProducts = allProducts.slice(0, 4);
   return (
     <div className="min-h-screen bg-white">
       <Navbar />
@@ -249,36 +215,7 @@ export default function Home() {
             </Link>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {featuredProducts.map((product) => (
-              <Card key={product.id} className="hover:shadow-lg transition overflow-hidden">
-                <div className="relative">
-                  <div className="text-5xl bg-slate-100 py-8 text-center">
-                    {product.image}
-                  </div>
-                  {product.discount > 0 && (
-                    <div className="absolute top-2 right-2 bg-red-500 text-white px-2 py-1 rounded text-sm font-bold">
-                      -{product.discount}%
-                    </div>
-                  )}
-                </div>
-                <CardContent className="pt-4">
-                  <h3 className="font-semibold mb-2">{product.name}</h3>
-                  <p className="text-sm text-slate-600 mb-3">{product.seller}</p>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="text-xl font-bold text-blue-600">
-                      ₲{(product.price / 1000).toFixed(0)}k
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <span className="text-yellow-500">⭐</span>
-                      <span className="text-sm font-semibold">{product.rating}</span>
-                    </div>
-                  </div>
-                  <Button className="w-full" size="sm">
-                    Ver Producto
-                  </Button>
-                </CardContent>
-              </Card>
-            ))}
+            {featuredProducts.map((product) => <ProductCard key={product.id} product={product} />)}
           </div>
         </div>
       </section>

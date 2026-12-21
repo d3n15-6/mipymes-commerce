@@ -363,7 +363,7 @@ export async function softDeleteProduct(productId: number, sellerId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   const result = await db.update(products).set({ isActive: 0 }).where(and(eq(products.id, productId), eq(products.sellerId, sellerId)));
-  if ((result as { affectedRows?: number }).affectedRows !== 1) throw new Error("Producto no encontrado o no pertenece a tu tienda");
+  if (result[0].affectedRows !== 1) throw new Error("Producto no encontrado o no pertenece a tu tienda");
 }
 
 // Cart queries
@@ -373,7 +373,7 @@ export async function getCartItems(buyerId: number) {
   return await db.select({
     id: cartItems.id,
     productId: products.id,
-    quantity: cartItems.quantity,
+    quantity: sql<number>`coalesce(${cartItems.quantity}, 1)`.mapWith(Number),
     name: products.name,
     description: products.description,
     price: products.price,
@@ -386,13 +386,29 @@ export async function getCartItems(buyerId: number) {
 export async function addToCart(buyerId: number, productId: number, quantity: number = 1) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  await db.insert(cartItems).values({ buyerId, productId, quantity });
+  await db.transaction(async (tx) => {
+    // El bloqueo del producto serializa las altas simultáneas y evita filas duplicadas.
+    const [product] = await tx.select({ isActive: products.isActive, stock: products.stock }).from(products).where(eq(products.id, productId)).for("update");
+    if (!product || product.isActive !== 1) throw new Error("Producto no disponible");
+    const [existing] = await tx.select({ id: cartItems.id, quantity: cartItems.quantity }).from(cartItems)
+      .where(and(eq(cartItems.buyerId, buyerId), eq(cartItems.productId, productId))).limit(1).for("update");
+    if ((existing?.quantity ?? 0) + quantity > (product.stock ?? 0)) throw new Error("No hay stock suficiente");
+    if (existing) {
+      await tx.update(cartItems).set({ quantity: sql`${cartItems.quantity} + ${quantity}` }).where(eq(cartItems.id, existing.id));
+    } else {
+      await tx.insert(cartItems).values({ buyerId, productId, quantity });
+    }
+  });
 }
 
-export async function updateCartItem(cartItemId: number, quantity: number) {
+export async function updateCartItem(cartItemId: number, quantity: number, buyerId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  await db.update(cartItems).set({ quantity }).where(eq(cartItems.id, cartItemId));
+  const [item] = await db.select({ stock: products.stock }).from(cartItems).innerJoin(products, eq(cartItems.productId, products.id))
+    .where(and(eq(cartItems.id, cartItemId), eq(cartItems.buyerId, buyerId)));
+  if (item && quantity > (item.stock ?? 0)) throw new Error("No hay stock suficiente");
+  const result = await db.update(cartItems).set({ quantity }).where(and(eq(cartItems.id, cartItemId), eq(cartItems.buyerId, buyerId)));
+  if (result[0].affectedRows !== 1) throw new Error("Producto no encontrado en tu carrito");
 }
 
 export async function getSellerStoreSettings(sellerId: number): Promise<SellerStoreSettings | null> {
@@ -414,11 +430,24 @@ export async function saveSellerStoreSettings(sellerId: number, data: Partial<Om
   return getSellerStoreSettings(sellerId);
 }
 
-export async function removeFromCart(cartItemId: number) {
+export async function removeFromCart(cartItemId: number, buyerId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  // Note: Drizzle doesn't have a delete method in this version, so we'll use raw query
-  // For now, we'll just mark it as deleted or handle it differently
+  await db.delete(cartItems).where(and(eq(cartItems.id, cartItemId), eq(cartItems.buyerId, buyerId)));
+}
+
+/** Productos visibles al público: activos y de tiendas no bloqueadas. */
+export async function getPublicProducts(productId?: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select({
+    id: products.id, name: products.name, description: products.description, price: products.price,
+    stock: products.stock, imageUrl: products.imageUrl, categoryId: products.categoryId,
+    sellerId: products.sellerId, sellerName: sellerProfiles.businessName,
+  }).from(products)
+    .innerJoin(sellerProfiles, eq(sellerProfiles.userId, products.sellerId))
+    .where(and(eq(products.isActive, 1), eq(sellerProfiles.isBlocked, 0), productId ? eq(products.id, productId) : undefined))
+    .orderBy(sql`${products.id} DESC`);
 }
 
 // Wishlist queries
@@ -507,7 +536,7 @@ export async function createDeliveryDriver(sellerId: number, data: Omit<InsertDe
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   const result = await db.insert(deliveryDrivers).values({ ...data, sellerId });
-  return Number((result as any).insertId);
+  return result[0].insertId;
 }
 
 export async function getShippingCarriers() {
@@ -520,7 +549,7 @@ export async function createShippingCarrier(data: Omit<InsertShippingCarrier, "i
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   const result = await db.insert(shippingCarriers).values(data);
-  return Number((result as any).insertId);
+  return result[0].insertId;
 }
 
 export async function getDeliveryAssignmentsBySeller(sellerId: number) {
@@ -601,6 +630,7 @@ export async function assignDelivery(input: {
   if (!db) throw new Error("Database not available");
   return db.transaction(async tx => {
     const orderRows = await tx.select().from(orders).where(and(eq(orders.id, input.orderId), eq(orders.sellerId, input.sellerId))).limit(1);
+    let driverUserId: number | null = null;
     const order = orderRows[0];
     if (!order) throw new Error("Orden no encontrada o no pertenece a tu tienda");
     if (!("confirmed" === order.status || "preparing" === order.status)) throw new Error("El pago debe estar confirmado antes de avisar al delivery");
@@ -608,6 +638,7 @@ export async function assignDelivery(input: {
       if (!input.driverId) throw new Error("Selecciona un repartidor");
       const drivers = await tx.select().from(deliveryDrivers).where(and(eq(deliveryDrivers.id, input.driverId), eq(deliveryDrivers.sellerId, input.sellerId), eq(deliveryDrivers.isActive, 1), eq(deliveryDrivers.isAvailable, 1))).limit(1);
       if (!drivers[0]) throw new Error("El repartidor no está disponible para esta tienda");
+      driverUserId = drivers[0].userId;
     } else {
       if (!input.carrierId) throw new Error("Selecciona una transportadora");
       const carriers = await tx.select().from(shippingCarriers).where(and(eq(shippingCarriers.id, input.carrierId), eq(shippingCarriers.isActive, 1))).limit(1);
@@ -626,11 +657,15 @@ export async function assignDelivery(input: {
     } as const;
     if (existing[0]) await tx.update(deliveryAssignments).set(assignmentData).where(eq(deliveryAssignments.orderId, input.orderId));
     else await tx.insert(deliveryAssignments).values({ orderId: input.orderId, ...assignmentData });
+    // Un repartidor sin cuenta no puede recibir avisos en la app: se avisa a la tienda para que lo contacte.
+    const toDriver = Boolean(driverUserId);
     await tx.insert(notifications).values({
-      recipientId: input.deliveryType === "local_driver" ? input.driverId! : input.sellerId,
+      recipientId: driverUserId ?? input.sellerId,
       type: "delivery_assigned",
-      title: `Nueva entrega asignada #${input.orderId}`,
-      message: input.deliveryType === "local_driver" ? `Tienes una nueva entrega para la orden #${input.orderId}.` : `La orden #${input.orderId} fue enviada a la transportadora seleccionada.`,
+      title: `Entrega asignada #${input.orderId}`,
+      message: toDriver ? `Tienes una nueva entrega para la orden #${input.orderId}.`
+        : input.deliveryType === "local_driver" ? `Avisa por teléfono al repartidor sobre la orden #${input.orderId}.`
+        : `La orden #${input.orderId} fue asignada a la transportadora seleccionada.`,
       orderId: input.orderId,
     });
     return { success: true };
@@ -788,10 +823,10 @@ export async function createSecureOrder(input: {
       paymentMethod: input.paymentMethod,
       notes: input.notes?.trim() || null,
     });
-    const orderId = Number((orderResult as any).insertId);
+    const orderId = Number(orderResult[0].insertId);
     for (const item of lineItems) {
       const updated = await tx.update(products).set({ stock: sql`${products.stock} - ${item.quantity}` }).where(and(eq(products.id, item.product.id), gte(products.stock, item.quantity)));
-      if ((updated as { affectedRows?: number }).affectedRows !== 1) throw new Error(`Stock insuficiente para ${item.product.name}`);
+      if (updated[0].affectedRows !== 1) throw new Error(`Stock insuficiente para ${item.product.name}`);
       await tx.insert(orderItems).values({ orderId, productId: item.product.id, quantity: item.quantity, priceAtPurchase: item.product.price });
       await tx.insert(inventoryMovements).values({ productId: item.product.id, orderId, movementType: "sale", quantity: -item.quantity, operationKey: `order:${input.idempotencyKey}:product:${item.product.id}` });
     }

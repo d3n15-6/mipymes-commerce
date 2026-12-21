@@ -1,8 +1,9 @@
+-- Se puede ejecutar más de una vez sin duplicar tablas.
 -- Delivery management: repartidores propios, transportadoras nacionales y asignaciones.
 -- Esta migración es aditiva y debe aplicarse con revisión previa en cada entorno.
 ALTER TABLE `users` MODIFY COLUMN `role` enum('user','admin','buyer','seller','driver') NOT NULL DEFAULT 'buyer';
-
-CREATE TABLE `deliveryDrivers` (
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS `deliveryDrivers` (
   `id` int AUTO_INCREMENT NOT NULL,
   `sellerId` int NOT NULL,
   `userId` int,
@@ -17,8 +18,8 @@ CREATE TABLE `deliveryDrivers` (
   `updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT `deliveryDrivers_id` PRIMARY KEY(`id`)
 );
-
-CREATE TABLE `shippingCarriers` (
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS `shippingCarriers` (
   `id` int AUTO_INCREMENT NOT NULL,
   `name` varchar(160) NOT NULL,
   `phone` varchar(30),
@@ -29,8 +30,8 @@ CREATE TABLE `shippingCarriers` (
   `updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT `shippingCarriers_id` PRIMARY KEY(`id`)
 );
-
-CREATE TABLE `deliveryAssignments` (
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS `deliveryAssignments` (
   `id` int AUTO_INCREMENT NOT NULL,
   `orderId` int NOT NULL,
   `sellerId` int NOT NULL,

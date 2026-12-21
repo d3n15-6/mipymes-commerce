@@ -3,7 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, bulkImportProducts, getCartItems, addToCart, updateCartItem, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, assignDelivery, hasActiveDeliveryAssignment } from "./db";
+import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, getPublicProducts, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts } from "./db";
 
 export const appRouter = router({
   system: systemRouter,
@@ -26,6 +26,7 @@ export const appRouter = router({
       }))
       .mutation(async ({ ctx, input }) => {
         if (!ctx.user) throw new Error("User not authenticated");
+        if (ctx.user.role === "admin") throw new Error("La cuenta administradora no puede ser compradora ni vendedora. Usa otra cuenta.");
         const existingProfile = await getBuyerProfile(ctx.user.id);
         if (existingProfile) throw new Error("Buyer profile already exists");
         await createBuyerProfile(ctx.user.id, input);
@@ -46,6 +47,7 @@ export const appRouter = router({
       }))
       .mutation(async ({ ctx, input }) => {
         if (!ctx.user) throw new Error("User not authenticated");
+        if (ctx.user.role === "admin") throw new Error("La cuenta administradora no puede ser compradora ni vendedora. Usa otra cuenta.");
         const existingProfile = await getSellerProfile(ctx.user.id);
         if (existingProfile) throw new Error("Seller profile already exists");
         await createSellerProfile(ctx.user.id, input);
@@ -165,6 +167,10 @@ export const appRouter = router({
     getCategories: publicProcedure.query(async () => {
       return await getCategories();
     }),
+    list: publicProcedure.query(async () => getPublicProducts()),
+    detail: publicProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .query(async ({ input }) => (await getPublicProducts(input.id))[0] ?? null),
     getByCategory: publicProcedure
       .input(z.object({ categoryId: z.number() }))
       .query(async ({ input }) => {
@@ -281,15 +287,22 @@ export const appRouter = router({
       return await getCartItems(ctx.user.id);
     }),
     addItem: protectedProcedure
-      .input(z.object({ productId: z.number(), quantity: z.number().default(1) }))
+      .input(z.object({ productId: z.number().int().positive(), quantity: z.number().int().positive().default(1) }))
       .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role === "admin") throw new Error("La cuenta administradora no puede comprar.");
         await addToCart(ctx.user.id, input.productId, input.quantity);
         return { success: true };
       }),
-    updateItem: protectedProcedure
-      .input(z.object({ cartItemId: z.number(), quantity: z.number() }))
+    removeItem: protectedProcedure
+      .input(z.object({ cartItemId: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
-        await updateCartItem(input.cartItemId, input.quantity);
+        await removeFromCart(input.cartItemId, ctx.user.id);
+        return { success: true };
+      }),
+    updateItem: protectedProcedure
+      .input(z.object({ cartItemId: z.number().int().positive(), quantity: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        await updateCartItem(input.cartItemId, input.quantity, ctx.user.id);
         return { success: true };
       }),
   }),
@@ -375,11 +388,10 @@ export const appRouter = router({
         if (ctx.user.role !== "seller") throw new Error("Only sellers can manage delivery");
         return { driverId: await createDeliveryDriver(ctx.user.id, { ...input, isAvailable: 1, isActive: 1 }) };
       }),
-    carriers: publicProcedure.query(() => getShippingCarriers()),
-    registerCarrier: protectedProcedure
+    carriers: protectedProcedure.query(() => getShippingCarriers()),
+    registerCarrier: adminProcedure
       .input(z.object({ name: z.string().trim().min(2).max(160), phone: z.string().trim().max(30).optional(), trackingUrl: z.string().url().max(2000).optional(), coverageDepartments: z.string().trim().max(500).optional() }))
-      .mutation(async ({ ctx, input }) => {
-        if (ctx.user.role !== "seller" && ctx.user.role !== "admin") throw new Error("Only sellers or administrators can register carriers");
+      .mutation(async ({ input }) => {
         return { carrierId: await createShippingCarrier({ ...input, isActive: 1 }) };
       }),
     assignments: protectedProcedure.query(async ({ ctx }) => {

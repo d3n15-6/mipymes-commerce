@@ -20,6 +20,7 @@ import DriverPortal from "@/pages/DriverPortal";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import AnalyticsTracker from "./components/AnalyticsTracker";
+import PostLoginRedirect from "./components/PostLoginRedirect";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 
@@ -42,6 +43,7 @@ function Router() {
       <Route path="/checkout" component={Checkout} />
       <Route path="/orders" component={OrderHistory} />
       <Route path="/notifications" component={Notifications} />
+      <Route path="/admin" component={AdminDashboard} />
       <Route path="/driver-portal" component={DriverPortal} />
       <Route path="/admin-dashboard" component={AdminDashboard} />
       <Route path="/404" component={NotFound} />
@@ -66,6 +68,7 @@ function App() {
         <TooltipProvider>
           <Toaster />
           <AnalyticsTracker />
+          <PostLoginRedirect />
           <Router />
         </TooltipProvider>
       </ThemeProvider>
