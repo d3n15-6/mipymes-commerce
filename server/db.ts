@@ -372,7 +372,7 @@ export async function getSellerInventory(sellerId: number) {
   return db.select({
     id: products.id, name: products.name, sku: products.sku, stock: products.stock,
     lowStockThreshold: products.lowStockThreshold, isActive: products.isActive,
-    reserved: sql<number>`coalesce((select sum(ir.quantity) from inventoryReservations ir where ir.productId = ${products.id} and ir.status = 'active'), 0)`.mapWith(Number),
+    reserved: sql<number>`coalesce((select sum(ir.quantity) from inventoryReservations ir where ir.productId = ${sql.raw("products.id")} and ir.status = 'active'), 0)`.mapWith(Number),
   }).from(products).where(eq(products.sellerId, sellerId)).orderBy(sql`${products.stock} asc, ${products.name} asc`);
 }
 
@@ -381,15 +381,16 @@ export async function adjustProductStock(input: { sellerId: number; productId: n
   if (!db) throw new Error("Database not available");
   if (!Number.isInteger(input.quantity) || input.quantity === 0) throw new Error("La cantidad debe ser un entero distinto de cero");
   if (!input.reason.trim()) throw new Error("El motivo del ajuste es obligatorio");
+  const operationKey = `seller:${input.sellerId}:${input.operationKey}`.slice(0, 160);
   return db.transaction(async tx => {
     const rows = await tx.select({ id: products.id, stock: products.stock }).from(products).where(and(eq(products.id, input.productId), eq(products.sellerId, input.sellerId))).limit(1).for("update");
     if (!rows[0]) throw new Error("Producto no encontrado en tu tienda");
-    const existing = await tx.select({ id: inventoryMovements.id }).from(inventoryMovements).where(eq(inventoryMovements.operationKey, input.operationKey)).limit(1);
+    const existing = await tx.select({ id: inventoryMovements.id }).from(inventoryMovements).where(eq(inventoryMovements.operationKey, operationKey)).limit(1);
     if (existing[0]) return { changed: false, stock: Number(rows[0].stock ?? 0) };
     const nextStock = Number(rows[0].stock ?? 0) + input.quantity;
     if (nextStock < 0) throw new Error("El ajuste no puede dejar el stock por debajo de cero");
     await tx.update(products).set({ stock: nextStock }).where(eq(products.id, input.productId));
-    await tx.insert(inventoryMovements).values({ productId: input.productId, movementType: input.quantity > 0 ? "manual_restock" : "manual_adjustment", quantity: input.quantity, operationKey: input.operationKey, reason: input.reason.trim() });
+    await tx.insert(inventoryMovements).values({ productId: input.productId, movementType: input.quantity > 0 ? "manual_restock" : "manual_adjustment", quantity: input.quantity, operationKey, reason: input.reason.trim() });
     return { changed: true, stock: nextStock };
   });
 }
@@ -796,6 +797,11 @@ export async function transitionOrderStatus(input: {
         await tx.update(inventoryReservations).set({ status: "released", releasedAt: new Date() })
           .where(and(eq(inventoryReservations.orderId, input.orderId), eq(inventoryReservations.productId, item.productId), eq(inventoryReservations.status, "active")));
       }
+    }
+
+    if (input.nextStatus === "delivered" || input.nextStatus === "completed") {
+      await tx.update(inventoryReservations).set({ status: "fulfilled", releasedAt: new Date() })
+        .where(and(eq(inventoryReservations.orderId, input.orderId), eq(inventoryReservations.status, "active")));
     }
 
     await tx.update(orders).set({ status: input.nextStatus }).where(eq(orders.id, input.orderId));

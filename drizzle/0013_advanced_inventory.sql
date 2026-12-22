@@ -1,6 +1,6 @@
 -- Administración avanzada del inventario: umbrales y reservas auditables.
 ALTER TABLE `products` ADD COLUMN `lowStockThreshold` int NOT NULL DEFAULT 5;
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS `inventoryReservations` (
   `id` int AUTO_INCREMENT NOT NULL,
   `productId` int NOT NULL,
