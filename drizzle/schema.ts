@@ -148,6 +148,7 @@ export const products = mysqlTable("products", {
   unit: varchar("unit", { length: 50 }).default("unidad").notNull(),
   price: int("price").notNull(),
   stock: int("stock").default(0),
+  lowStockThreshold: int("lowStockThreshold").default(5).notNull(),
   imageUrl: text("imageUrl"),
   rating: int("rating").default(0),
   totalReviews: int("totalReviews").default(0),
@@ -367,11 +368,27 @@ export const inventoryMovements = mysqlTable("inventoryMovements", {
   movementType: varchar("movementType", { length: 30 }).notNull(),
   quantity: int("quantity").notNull(),
   operationKey: varchar("operationKey", { length: 160 }).notNull().unique(),
+  reason: text("reason"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
 export type InventoryMovement = typeof inventoryMovements.$inferSelect;
 export type InsertInventoryMovement = typeof inventoryMovements.$inferInsert;
+
+/** Reservas auditables asociadas a órdenes; el stock físico ya se descuenta atómicamente al crear la orden. */
+export const inventoryReservations = mysqlTable("inventoryReservations", {
+  id: int("id").autoincrement().primaryKey(),
+  productId: int("productId").notNull(),
+  orderId: int("orderId").notNull(),
+  quantity: int("quantity").notNull(),
+  status: varchar("status", { length: 20 }).default("active").notNull(),
+  operationKey: varchar("operationKey", { length: 180 }).notNull().unique(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  releasedAt: timestamp("releasedAt"),
+});
+
+export type InventoryReservation = typeof inventoryReservations.$inferSelect;
+export type InsertInventoryReservation = typeof inventoryReservations.$inferInsert;
 
 /** In-app notifications for buyers, sellers and future operational roles. */
 export const notifications = mysqlTable("notifications", {
