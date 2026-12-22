@@ -441,7 +441,7 @@ export async function getPublicProducts(productId?: number) {
   const db = await getDb();
   if (!db) return [];
   return await db.select({
-    id: products.id, name: products.name, description: products.description, price: products.price,
+    id: products.id, name: products.name, sku: products.sku, description: products.description, price: products.price,
     stock: products.stock, imageUrl: products.imageUrl, categoryId: products.categoryId,
     sellerId: products.sellerId, sellerName: sellerProfiles.businessName,
   }).from(products)
