@@ -8,6 +8,7 @@ import ProductDetail from "@/pages/ProductDetail";
 import SellerDirectory from "@/pages/SellerDirectory";
 import SellerStore from "@/pages/SellerStore";
 import SellerDashboard from "@/pages/SellerDashboard";
+import CreateProduct from "@/pages/CreateProduct";
 import Cart from "@/pages/Cart";
 import Reviews from "@/pages/Reviews";
 import Wishlist from "@/pages/Wishlist";
@@ -35,6 +36,7 @@ function Router() {
       <Route path="/product/:id" component={ProductDetail} />
       <Route path="/sellers" component={SellerDirectory} />
       <Route path="/seller/:id" component={SellerStore} />
+      <Route path="/seller-dashboard/products/new" component={CreateProduct} />
       <Route path="/seller-dashboard" component={SellerDashboard} />
       <Route path="/cart" component={Cart} />
       <Route path="/reviews" component={Reviews} />

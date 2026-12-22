@@ -441,7 +441,7 @@ export async function getPublicProducts(productId?: number) {
   const db = await getDb();
   if (!db) return [];
   return await db.select({
-    id: products.id, name: products.name, description: products.description, price: products.price,
+    id: products.id, name: products.name, sku: products.sku, description: products.description, price: products.price,
     stock: products.stock, imageUrl: products.imageUrl, categoryId: products.categoryId,
     sellerId: products.sellerId, sellerName: sellerProfiles.businessName,
   }).from(products)
@@ -512,6 +512,45 @@ export async function getOrderById(orderId: number) {
   if (!db) return null;
   const result = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
   return result.length > 0 ? result[0] : null;
+}
+
+export async function getSellerOrderDetails(orderId: number, sellerId: number) {
+  const db = await getDb();
+  if (!db) return null;
+
+  const orderRows = await db.select({
+    order: orders,
+    customerName: users.name,
+    customerEmail: users.email,
+  })
+    .from(orders)
+    .leftJoin(users, eq(users.id, orders.buyerId))
+    .where(and(eq(orders.id, orderId), eq(orders.sellerId, sellerId)))
+    .limit(1);
+
+  const row = orderRows[0];
+  if (!row) return null;
+
+  const items = await db.select({
+    id: orderItems.id,
+    productId: orderItems.productId,
+    quantity: orderItems.quantity,
+    priceAtPurchase: orderItems.priceAtPurchase,
+    productName: products.name,
+    imageUrl: products.imageUrl,
+  })
+    .from(orderItems)
+    .leftJoin(products, eq(products.id, orderItems.productId))
+    .where(eq(orderItems.orderId, orderId));
+
+  const history = await getOrderStatusHistory(orderId);
+
+  return {
+    order: row.order,
+    customer: { name: row.customerName, email: row.customerEmail },
+    items,
+    history,
+  };
 }
 
 export async function getOrdersByBuyer(buyerId: number) {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useRoute } from "wouter";
+import { Link, useLocation, useRoute } from "wouter";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { startLogin } from "@/const";
@@ -15,13 +15,25 @@ export default function ProductDetail() {
   const valid = Number.isInteger(id) && id > 0;
   const { user } = useAuth();
   const utils = trpc.useUtils();
+  const [, navigate] = useLocation();
   const [quantity, setQuantity] = useState(1);
+  const { data: categories } = trpc.products.getCategories.useQuery();
   const { data: product, isLoading } = trpc.products.detail.useQuery({ id }, { enabled: valid });
   const addItem = trpc.cart.addItem.useMutation({
     onSuccess: async () => { await utils.cart.getItems.invalidate(); toast.success("Producto agregado al carrito"); },
     onError: error => toast.error(error.message),
   });
   const stock = product?.stock ?? 0;
+  const categoryName = categories?.find(category => category.id === product?.categoryId)?.name;
+  const buyNow = async () => {
+    if (!product) return;
+    try {
+      await addItem.mutateAsync({ productId: product.id, quantity });
+      navigate("/cart");
+    } catch {
+      // el mensaje de error ya se muestra con toast
+    }
+  };
 
   return (
     <div className="min-h-screen bg-white">
@@ -37,6 +49,7 @@ export default function ProductDetail() {
             <div className="grid md:grid-cols-2 gap-8">
               <ProductImage url={product.imageUrl} name={product.name} className="h-96 rounded-lg" />
               <div className="space-y-4">
+                {(categoryName || product.sku) && <p className="text-sm text-slate-500">{[categoryName, product.sku && `SKU: ${product.sku}`].filter(Boolean).join(" · ")}</p>}
                 <h1 className="text-3xl font-bold">{product.name}</h1>
                 <Link href={`/seller/${product.sellerId}`}><a className="text-blue-600 hover:underline">{product.sellerName}</a></Link>
                 <p className="text-4xl font-bold text-blue-600">{formatGs(product.price)}</p>
@@ -53,6 +66,9 @@ export default function ProductDetail() {
                       onClick={() => (user ? addItem.mutate({ productId: product.id, quantity }) : startLogin())}>
                       {user ? "Agregar al Carrito" : "Inicia sesión para comprar"}
                     </Button>
+                    {user && (
+                      <Button className="w-full" size="lg" variant="outline" disabled={stock < 1 || addItem.isPending} onClick={buyNow}>Comprar ahora</Button>
+                    )}
                   </>
                 )}
               </div>
