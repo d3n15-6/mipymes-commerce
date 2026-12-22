@@ -1,6 +1,6 @@
 import { eq, and, gte, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions, deliveryDrivers, InsertDeliveryDriver, shippingCarriers, InsertShippingCarrier, deliveryAssignments } from "../drizzle/schema";
+import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, inventoryReservations, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions, deliveryDrivers, InsertDeliveryDriver, shippingCarriers, InsertShippingCarrier, deliveryAssignments } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -364,6 +364,42 @@ export async function softDeleteProduct(productId: number, sellerId: number) {
   if (!db) throw new Error("Database not available");
   const result = await db.update(products).set({ isActive: 0 }).where(and(eq(products.id, productId), eq(products.sellerId, sellerId)));
   if (result[0].affectedRows !== 1) throw new Error("Producto no encontrado o no pertenece a tu tienda");
+}
+
+export async function getSellerInventory(sellerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    id: products.id, name: products.name, sku: products.sku, stock: products.stock,
+    lowStockThreshold: products.lowStockThreshold, isActive: products.isActive,
+    reserved: sql<number>`coalesce((select sum(ir.quantity) from inventoryReservations ir where ir.productId = ${sql.raw("products.id")} and ir.status = 'active'), 0)`.mapWith(Number),
+  }).from(products).where(eq(products.sellerId, sellerId)).orderBy(sql`${products.stock} asc, ${products.name} asc`);
+}
+
+export async function adjustProductStock(input: { sellerId: number; productId: number; quantity: number; reason: string; operationKey: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  if (!Number.isInteger(input.quantity) || input.quantity === 0) throw new Error("La cantidad debe ser un entero distinto de cero");
+  if (!input.reason.trim()) throw new Error("El motivo del ajuste es obligatorio");
+  const operationKey = `seller:${input.sellerId}:${input.operationKey}`.slice(0, 160);
+  return db.transaction(async tx => {
+    const rows = await tx.select({ id: products.id, stock: products.stock }).from(products).where(and(eq(products.id, input.productId), eq(products.sellerId, input.sellerId))).limit(1).for("update");
+    if (!rows[0]) throw new Error("Producto no encontrado en tu tienda");
+    const existing = await tx.select({ id: inventoryMovements.id }).from(inventoryMovements).where(eq(inventoryMovements.operationKey, operationKey)).limit(1);
+    if (existing[0]) return { changed: false, stock: Number(rows[0].stock ?? 0) };
+    const nextStock = Number(rows[0].stock ?? 0) + input.quantity;
+    if (nextStock < 0) throw new Error("El ajuste no puede dejar el stock por debajo de cero");
+    await tx.update(products).set({ stock: nextStock }).where(eq(products.id, input.productId));
+    await tx.insert(inventoryMovements).values({ productId: input.productId, movementType: input.quantity > 0 ? "manual_restock" : "manual_adjustment", quantity: input.quantity, operationKey, reason: input.reason.trim() });
+    return { changed: true, stock: nextStock };
+  });
+}
+
+export async function getSellerInventoryReservations(sellerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const result = await db.execute(sql`SELECT ir.id, ir.orderId, ir.productId, p.name AS productName, ir.quantity, ir.status, ir.createdAt, ir.releasedAt FROM inventoryReservations ir INNER JOIN products p ON p.id = ir.productId WHERE p.sellerId = ${sellerId} ORDER BY ir.createdAt DESC LIMIT 100`);
+  return sqlRows(result);
 }
 
 // Cart queries
@@ -758,7 +794,14 @@ export async function transitionOrderStatus(input: {
           quantity: item.quantity,
           operationKey,
         });
+        await tx.update(inventoryReservations).set({ status: "released", releasedAt: new Date() })
+          .where(and(eq(inventoryReservations.orderId, input.orderId), eq(inventoryReservations.productId, item.productId), eq(inventoryReservations.status, "active")));
       }
+    }
+
+    if (input.nextStatus === "delivered" || input.nextStatus === "completed") {
+      await tx.update(inventoryReservations).set({ status: "fulfilled", releasedAt: new Date() })
+        .where(and(eq(inventoryReservations.orderId, input.orderId), eq(inventoryReservations.status, "active")));
     }
 
     await tx.update(orders).set({ status: input.nextStatus }).where(eq(orders.id, input.orderId));
@@ -868,6 +911,7 @@ export async function createSecureOrder(input: {
       if (updated[0].affectedRows !== 1) throw new Error(`Stock insuficiente para ${item.product.name}`);
       await tx.insert(orderItems).values({ orderId, productId: item.product.id, quantity: item.quantity, priceAtPurchase: item.product.price });
       await tx.insert(inventoryMovements).values({ productId: item.product.id, orderId, movementType: "sale", quantity: -item.quantity, operationKey: `order:${input.idempotencyKey}:product:${item.product.id}` });
+      await tx.insert(inventoryReservations).values({ productId: item.product.id, orderId, quantity: item.quantity, status: "active", operationKey: `reservation:${input.idempotencyKey}:product:${item.product.id}` });
     }
     await tx.insert(orderStatusHistory).values({ orderId, fromStatus: null, toStatus: "pending", actorId: input.buyerId, note: "Orden creada" });
     await tx.insert(notifications).values({
