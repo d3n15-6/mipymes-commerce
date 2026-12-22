@@ -13,6 +13,7 @@ import { ArrowLeft, Check, Image as ImageIcon, Loader2, Package, Save } from "lu
 type ProductForm = {
   name: string;
   sku: string;
+  description: string;
   categoryId: string;
   price: string;
   stock: string;
@@ -23,6 +24,7 @@ type ProductForm = {
 const emptyForm: ProductForm = {
   name: "",
   sku: "",
+  description: "",
   categoryId: "",
   price: "",
   stock: "0",
@@ -71,6 +73,7 @@ export default function CreateProduct() {
     await createProduct.mutateAsync({
       name,
       sku,
+      description: form.description.trim(),
       categoryId: Number(form.categoryId),
       price,
       stock,
@@ -98,6 +101,7 @@ export default function CreateProduct() {
           <div className="space-y-2"><label htmlFor="product-name" className="text-sm font-medium">Nombre del producto <span className="text-red-500">*</span></label><Input id="product-name" placeholder="Ej. Mate térmico de acero" value={form.name} onChange={event => setField("name", event.target.value)} maxLength={255} /></div>
           <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-2"><label htmlFor="product-sku" className="text-sm font-medium">SKU o código interno</label><Input id="product-sku" placeholder="Ej. MAT-001" value={form.sku} onChange={event => setField("sku", event.target.value)} maxLength={100} /><p className="text-xs text-slate-500">Te ayuda a identificar y buscar el producto.</p></div><div className="space-y-2"><label htmlFor="product-category" className="text-sm font-medium">Categoría <span className="text-red-500">*</span></label><select id="product-category" className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={form.categoryId} onChange={event => setField("categoryId", event.target.value)}><option value="">Selecciona una categoría</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></div></div>
           <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-2"><label htmlFor="product-price" className="text-sm font-medium">Precio de venta (₲) <span className="text-red-500">*</span></label><Input id="product-price" type="number" min="1" step="1" placeholder="0" value={form.price} onChange={event => setField("price", event.target.value)} /></div><div className="space-y-2"><label htmlFor="product-stock" className="text-sm font-medium">Stock disponible <span className="text-red-500">*</span></label><Input id="product-stock" type="number" min="0" step="1" placeholder="0" value={form.stock} onChange={event => setField("stock", event.target.value)} /></div></div>
+          <div className="space-y-2"><label htmlFor="product-description" className="text-sm font-medium">Descripción</label><textarea id="product-description" rows={4} maxLength={2000} className="w-full rounded-lg border px-3 py-2 text-sm" placeholder="Describe el producto: materiales, tamaño, uso..." value={form.description} onChange={event => setField("description", event.target.value)} /></div>
           <div className="space-y-2"><label htmlFor="product-image" className="text-sm font-medium">Imagen del producto</label><Input id="product-image" type="url" placeholder="https://ejemplo.com/imagen.jpg" value={form.imageUrl} onChange={event => setField("imageUrl", event.target.value)} /><p className="text-xs text-slate-500">Usa una URL pública de imagen. La carga de archivos se puede agregar después.</p></div>
           <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-4"><input type="checkbox" className="mt-1 h-4 w-4 accent-emerald-600" checked={form.isActive} onChange={event => setField("isActive", event.target.checked)} /><span><span className="block text-sm font-medium">Publicar inmediatamente</span><span className="block text-xs text-slate-500">El producto aparecerá visible en tu catálogo al guardarlo.</span></span></label>
           <div className="flex flex-col-reverse gap-3 border-t pt-5 sm:flex-row sm:justify-end"><Link href="/seller-dashboard"><a><Button type="button" variant="outline" className="w-full sm:w-auto">Cancelar</Button></a></Link><Button type="button" className="w-full bg-emerald-600 hover:bg-emerald-700 sm:w-auto" disabled={createProduct.isPending || categories.length === 0} onClick={() => void saveProduct()}>{createProduct.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}Guardar producto</Button></div>
