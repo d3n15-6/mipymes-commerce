@@ -126,7 +126,8 @@ export type InsertAdminAction = typeof adminActions.$inferInsert;
  */
 export const categories = mysqlTable("categories", {
   id: int("id").autoincrement().primaryKey(),
-  name: varchar("name", { length: 100 }).notNull().unique(),
+  sellerId: int("sellerId"),
+  name: varchar("name", { length: 100 }).notNull(),
   description: text("description"),
   icon: varchar("icon", { length: 50 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -134,6 +135,25 @@ export const categories = mysqlTable("categories", {
 
 export type Category = typeof categories.$inferSelect;
 export type InsertCategory = typeof categories.$inferInsert;
+
+/** Clientes propios de cada tienda, incluyendo contactos agregados manualmente o importados. */
+export const sellerCustomers = mysqlTable("sellerCustomers", {
+  id: int("id").autoincrement().primaryKey(),
+  sellerId: int("sellerId").notNull(),
+  buyerId: int("buyerId"),
+  name: varchar("name", { length: 160 }).notNull(),
+  email: varchar("email", { length: 320 }),
+  phone: varchar("phone", { length: 30 }),
+  address: text("address"),
+  city: varchar("city", { length: 100 }),
+  notes: text("notes"),
+  source: varchar("source", { length: 30 }).default("manual").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type SellerCustomer = typeof sellerCustomers.$inferSelect;
+export type InsertSellerCustomer = typeof sellerCustomers.$inferInsert;
 
 /**
  * Products table for items sold by sellers.

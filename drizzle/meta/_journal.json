@@ -92,6 +92,13 @@
       "when": 1797848680927,
       "tag": "0012_delivery_management",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "5",
+      "when": 1797958539128,
+      "tag": "0013_short_tigra",
+      "breakpoints": true
     }
   ]
 }

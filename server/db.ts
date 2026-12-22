@@ -1,6 +1,6 @@
-import { eq, and, gte, inArray, sql } from "drizzle-orm";
+import { eq, and, gte, inArray, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions, deliveryDrivers, InsertDeliveryDriver, shippingCarriers, InsertShippingCarrier, deliveryAssignments } from "../drizzle/schema";
+import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, sellerCustomers, InsertSellerCustomer, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions, deliveryDrivers, InsertDeliveryDriver, shippingCarriers, InsertShippingCarrier, deliveryAssignments } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -148,6 +148,94 @@ export async function getCategories() {
   const db = await getDb();
   if (!db) return [];
   return await db.select().from(categories);
+}
+
+export async function getCategoriesForSeller(sellerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select().from(categories).where(or(sql`${categories.sellerId} IS NULL`, eq(categories.sellerId, sellerId)));
+}
+
+export async function createSellerCategory(sellerId: number, data: Pick<InsertCategory, "name" | "description" | "icon">) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const name = data.name.trim();
+  const existing = await db.select({ id: categories.id }).from(categories)
+    .where(and(eq(categories.sellerId, sellerId), sql`LOWER(${categories.name}) = LOWER(${name})`)).limit(1);
+  if (existing.length > 0) throw new Error("Ya tienes una categoría con ese nombre");
+  const result = await db.insert(categories).values({ sellerId, name, description: data.description?.trim() || null, icon: data.icon?.trim() || null });
+  return { id: result[0].insertId, name };
+}
+
+export type SellerCustomerInput = Pick<InsertSellerCustomer, "name" | "email" | "phone" | "address" | "city" | "notes">;
+
+export async function getSellerCustomers(sellerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const [orderedCustomers, manualCustomers] = await Promise.all([
+    db.select({
+      buyerId: orders.buyerId,
+      name: users.name,
+      email: users.email,
+      phone: buyerProfiles.phone,
+      address: buyerProfiles.address,
+      city: buyerProfiles.city,
+      totalOrders: sql<number>`COUNT(${orders.id})`,
+      totalSpent: sql<number>`COALESCE(SUM(${orders.totalAmount}), 0)`,
+      lastOrderAt: sql<Date>`MAX(${orders.createdAt})`,
+    }).from(orders)
+      .leftJoin(users, eq(users.id, orders.buyerId))
+      .leftJoin(buyerProfiles, eq(buyerProfiles.userId, orders.buyerId))
+      .where(eq(orders.sellerId, sellerId))
+      .groupBy(orders.buyerId, users.name, users.email, buyerProfiles.phone, buyerProfiles.address, buyerProfiles.city),
+    db.select().from(sellerCustomers).where(eq(sellerCustomers.sellerId, sellerId)),
+  ]);
+
+  return [
+    ...orderedCustomers.map(customer => ({
+      id: `buyer-${customer.buyerId}`,
+      buyerId: customer.buyerId,
+      name: customer.name || customer.email || `Cliente #${customer.buyerId}`,
+      email: customer.email,
+      phone: customer.phone,
+      address: customer.address,
+      city: customer.city,
+      notes: null,
+      source: "order",
+      totalOrders: Number(customer.totalOrders || 0),
+      totalSpent: Number(customer.totalSpent || 0),
+      lastOrderAt: customer.lastOrderAt,
+    })),
+    ...manualCustomers.map(customer => ({
+      id: `manual-${customer.id}`,
+      buyerId: customer.buyerId,
+      name: customer.name,
+      email: customer.email,
+      phone: customer.phone,
+      address: customer.address,
+      city: customer.city,
+      notes: customer.notes,
+      source: customer.source,
+      totalOrders: 0,
+      totalSpent: 0,
+      lastOrderAt: null,
+    })),
+  ];
+}
+
+export async function createSellerCustomer(sellerId: number, data: SellerCustomerInput, source = "manual") {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(sellerCustomers).values({ sellerId, ...data, source });
+  return { id: result[0].insertId };
+}
+
+export async function importSellerCustomers(sellerId: number, rows: SellerCustomerInput[]) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  if (rows.length === 0) return { imported: 0 };
+  await db.insert(sellerCustomers).values(rows.map(row => ({ ...row, sellerId, source: "import" })));
+  return { imported: rows.length };
 }
 
 export async function getProductsBySeller(sellerId: number) {
