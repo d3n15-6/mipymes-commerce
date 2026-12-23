@@ -1,284 +1,181 @@
-import { useState, useEffect } from "react";
+import { useRef, useState } from "react";
+import { Link, useLocation } from "wouter";
+import { toast } from "sonner";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
+import { PAYMENT_METHODS, PAYMENT_METHOD_INFO, type PaymentMethod } from "@shared/payments";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { formatGs } from "@/components/ProductCard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AlertCircle, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+
+// Celulares de Paraguay: 0981123456 o +595981123456, con o sin espacios y guiones.
+const isParaguayanMobile = (value: string) => /^(\+?595|0)9\d{8}$/.test(value.replace(/[\s-]/g, ""));
+
+function Message({ title, text, action }: { title: string; text: string; action?: React.ReactNode }) {
+  return (
+    <div className="min-h-screen bg-white">
+      <Navbar />
+      <div className="max-w-xl mx-auto px-4 py-20 text-center">
+        <AlertCircle className="h-14 w-14 text-slate-400 mx-auto mb-4" />
+        <h1 className="text-2xl font-bold mb-3">{title}</h1>
+        <p className="text-slate-600 mb-6">{text}</p>
+        {action}
+      </div>
+      <Footer />
+    </div>
+  );
+}
 
 export default function Checkout() {
-  const { user } = useAuth();
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [orderData, setOrderData] = useState({
-    sellerId: 0,
-    discount: 0,
-    shipping: 0,
-  });
-  const [formData, setFormData] = useState({
-    address: "",
-    city: "",
-    phone: "",
-  });
-  const [paymentMethod, setPaymentMethod] = useState("transferencia");
+  const { user, loading } = useAuth();
+  const [, navigate] = useLocation();
+  const utils = trpc.useUtils();
+  const { data: groups = [], isLoading } = trpc.orders.checkoutPreview.useQuery(undefined, { enabled: Boolean(user) });
+  const checkout = trpc.orders.checkout.useMutation();
+  const attemptKey = useRef(crypto.randomUUID());
+  const [form, setForm] = useState({ address: "", city: "", phone: "", notes: "" });
+  const [method, setMethod] = useState<PaymentMethod | "">("");
+  const [cash, setCash] = useState<Record<number, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const { data: cartItems = [] } = trpc.cart.getItems.useQuery();
-  const { data: storeSettings } = trpc.storeSettings.getForSeller.useQuery({ sellerId: orderData.sellerId }, { enabled: orderData.sellerId > 0 });
-  const createOrderMutation = trpc.orders.create.useMutation();
+  if (loading || (user && isLoading)) return <Message title="Cargando..." text="" />;
+  if (!user) return <Message title="Inicia sesión para continuar" text="Necesitas una cuenta para completar tu compra." action={<Button onClick={() => startLogin()}>Iniciar sesión</Button>} />;
+  if (user.role === "admin") return <Message title="La cuenta administradora no puede comprar" text="Usa una cuenta de comprador." />;
+  if (user.role === "seller") return <Message title="Las cuentas de vendedor no hacen pedidos" text="Para comprar, entra con una cuenta de comprador." />;
+  if (user.role !== "buyer") return <Message title="Completa tu perfil de comprador" text="Antes de hacer un pedido necesitamos tus datos de comprador." action={<Link href="/register"><a><Button>Completar perfil</Button></a></Link>} />;
+  if (groups.length === 0) return <Message title="Tu carrito está vacío" text="Agrega productos para hacer un pedido." action={<Link href="/catalog"><a><Button>Ver catálogo</Button></a></Link>} />;
 
-  // Derive sellerId from first cart item (will be set by user or from product)
-  useEffect(() => {
-    if (cartItems.length > 0) {
-      setOrderData(prev => ({ ...prev, sellerId: Number((cartItems[0] as any).sellerId) }));
+  // Solo se ofrecen las formas de pago que aceptan todas las tiendas del carrito.
+  const common = PAYMENT_METHODS.filter(item => groups.every(group => group.paymentMethods.includes(item)));
+  const selected = method && common.includes(method) ? method : common[0] ?? "";
+  const grandTotal = groups.reduce((sum, group) => sum + group.total, 0);
+  const blocked = groups.some(group => group.problems.length > 0);
+
+  const validate = () => {
+    const next: Record<string, string> = {};
+    if (form.address.trim().length < 5) next.address = "Indica la dirección de entrega";
+    if (!form.city.trim()) next.city = "Indica la ciudad";
+    if (!isParaguayanMobile(form.phone)) next.phone = "Teléfono inválido. Ejemplo: 0981 123 456";
+    if (selected === "efectivo") {
+      for (const group of groups) {
+        const amount = Number(cash[group.sellerId]);
+        if (cash[group.sellerId] && (!Number.isFinite(amount) || amount < group.total)) next[`cash${group.sellerId}`] = `Debe cubrir ${formatGs(group.total)}`;
+      }
     }
-  }, [cartItems]);
-
-  useEffect(() => {
-    if (storeSettings) {
-      setOrderData(prev => ({ ...prev, shipping: Number(storeSettings.shippingCost ?? 0) }));
-      const firstMethod = String(storeSettings.paymentMethods ?? "transferencia").split(",")[0]?.trim();
-      if (firstMethod) setPaymentMethod(firstMethod);
-    }
-  }, [storeSettings]);
-
-  const subtotal = cartItems.reduce((sum: number, item: any) => sum + item.price * item.quantity, 0);
-  const total = subtotal - orderData.discount + orderData.shipping;
-
-  const validateForm = () => {
-    const newErrors: Record<string, string> = {};
-    if (!formData.address.trim()) newErrors.address = "La dirección es requerida";
-    if (!formData.city.trim()) newErrors.city = "La ciudad es requerida";
-    if (!formData.phone.trim()) newErrors.phone = "El teléfono es requerido";
-    if (!/^\+?595\s?9\s?\d{3,4}\s?\d{4}$/.test(formData.phone)) {
-      newErrors.phone = "Formato de teléfono inválido";
-    }
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    setErrors(next);
+    return Object.keys(next).length === 0;
   };
 
-  const handleProcessPayment = async () => {
-    if (!user) {
-      toast.error("Debes iniciar sesión para continuar");
-      return;
-    }
-
-    if (cartItems.length === 0) {
-      toast.error("Tu carrito está vacío");
-      return;
-    }
-
-    if (!validateForm()) {
-      toast.error("Por favor completa todos los campos correctamente");
-      return;
-    }
-
-    setIsProcessing(true);
+  const confirm = async () => {
+    if (!selected) return toast.error("Elige cómo vas a pagar");
+    if (!validate()) return toast.error("Revisa los datos del pedido");
     try {
-      // Create order
-      const result = await createOrderMutation.mutateAsync({
-        sellerId: orderData.sellerId,
-        idempotencyKey: crypto.randomUUID(),
-        deliveryAddress: `${formData.address.trim()}, ${formData.city.trim()}`,
-        phone: formData.phone.trim(),
-        paymentMethod,
-        items: cartItems.map((item: any) => ({
-          productId: Number(item.productId ?? item.id),
-          quantity: Number(item.quantity),
-        })),
+      const result = await checkout.mutateAsync({
+        attemptKey: attemptKey.current,
+        deliveryAddress: `${form.address.trim()}, ${form.city.trim()}`,
+        phone: form.phone.trim(),
+        paymentMethod: selected,
+        notes: form.notes.trim() || undefined,
+        cashTendered: selected === "efectivo"
+          ? groups.filter(group => Number(cash[group.sellerId]) > 0).map(group => ({ sellerId: group.sellerId, amount: Math.round(Number(cash[group.sellerId])) }))
+          : undefined,
       });
-
-      if (result.success) {
-        // Redirect to PagoPar payment page
-        // In a real implementation, you would call your backend to generate the PagoPar transaction
-        toast.success(`Orden #${result.orderId} creada. Total confirmado: ₲${(result.totalAmount / 1000).toFixed(0)}k`);
-        // window.location.href = `https://www.pagopar.com/pagos/${pagoparHash}`;
+      await Promise.all([utils.orders.checkoutPreview.invalidate(), utils.cart.getItems.invalidate(), utils.orders.getByBuyer.invalidate()]);
+      result.failed.forEach(item => toast.error(`${item.sellerName}: ${item.message}`));
+      if (result.created.length > 0) {
+        attemptKey.current = crypto.randomUUID();
+        toast.success(result.created.length === 1 ? "Pedido realizado" : `${result.created.length} pedidos realizados, uno por tienda`);
+        navigate("/orders");
       }
     } catch (error) {
-      toast.error("Error al procesar la orden");
-    } finally {
-      setIsProcessing(false);
+      toast.error(error instanceof Error ? error.message : "No se pudo completar el pedido");
     }
   };
 
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-white">
-        <Navbar />
-        <div className="max-w-7xl mx-auto px-4 py-20 text-center">
-          <AlertCircle className="h-16 w-16 text-red-400 mx-auto mb-4" />
-          <h1 className="text-3xl font-bold mb-4">Inicia Sesión para Continuar</h1>
-          <p className="text-slate-600 mb-8">Necesitas estar autenticado para completar tu compra</p>
-          <Button size="lg">Iniciar Sesión</Button>
-        </div>
-        <Footer />
-      </div>
-    );
-  }
+  const setField = (key: keyof typeof form, value: string) => { setForm(prev => ({ ...prev, [key]: value })); setErrors(prev => ({ ...prev, [key]: "" })); };
 
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
-
-      <div className="max-w-4xl mx-auto px-4 py-12">
-        <div className="mb-8">
-          <h1 className="text-4xl font-bold mb-2">Checkout</h1>
-          <p className="text-slate-600">Completa tu compra de forma segura</p>
-        </div>
-
+      <main className="max-w-5xl mx-auto px-4 py-10">
+        <h1 className="text-3xl font-bold mb-1">Confirmar pedido</h1>
+        <p className="text-slate-600 mb-8">Pagas al recibir. Se crea un pedido por cada tienda.</p>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Checkout Form */}
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-2 space-y-6">
             <Card>
-              <CardHeader>
-                <CardTitle>Información de Envío</CardTitle>
-                <CardDescription>Verifica tus datos de entrega</CardDescription>
-              </CardHeader>
+              <CardHeader><CardTitle>Entrega</CardTitle><CardDescription>Dónde y a qué número te avisan.</CardDescription></CardHeader>
               <CardContent className="space-y-4">
+                <div className="space-y-2"><Label htmlFor="address">Dirección</Label><Input id="address" placeholder="Calle, número, referencia" value={form.address} onChange={e => setField("address", e.target.value)} />{errors.address && <p className="text-xs text-red-600">{errors.address}</p>}</div>
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>Nombre</Label>
-                    <Input value={user.name || ""} readOnly />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Email</Label>
-                    <Input value={user.email || ""} readOnly />
-                  </div>
+                  <div className="space-y-2"><Label htmlFor="city">Ciudad</Label><Input id="city" placeholder="Ayolas" value={form.city} onChange={e => setField("city", e.target.value)} />{errors.city && <p className="text-xs text-red-600">{errors.city}</p>}</div>
+                  <div className="space-y-2"><Label htmlFor="phone">Teléfono</Label><Input id="phone" placeholder="0981 123 456" value={form.phone} onChange={e => setField("phone", e.target.value)} />{errors.phone && <p className="text-xs text-red-600">{errors.phone}</p>}</div>
                 </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="address">Dirección</Label>
-                  <Input
-                    id="address"
-                    placeholder="Calle, número, apartamento"
-                    value={formData.address}
-                    onChange={(e) => {
-                      setFormData(prev => ({ ...prev, address: e.target.value }));
-                      if (errors.address) setErrors(prev => ({ ...prev, address: "" }));
-                    }}
-                  />
-                  {errors.address && <p className="text-xs text-red-600">{errors.address}</p>}
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="city">Ciudad</Label>
-                    <Input
-                      id="city"
-                      placeholder="Asunción"
-                      value={formData.city}
-                      onChange={(e) => {
-                        setFormData(prev => ({ ...prev, city: e.target.value }));
-                        if (errors.city) setErrors(prev => ({ ...prev, city: "" }));
-                      }}
-                    />
-                    {errors.city && <p className="text-xs text-red-600">{errors.city}</p>}
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="phone">Teléfono</Label>
-                    <Input
-                      id="phone"
-                      placeholder="+595 9 XXXX XXXX"
-                      value={formData.phone}
-                      onChange={(e) => {
-                        setFormData(prev => ({ ...prev, phone: e.target.value }));
-                        if (errors.phone) setErrors(prev => ({ ...prev, phone: "" }));
-                      }}
-                    />
-                    {errors.phone && <p className="text-xs text-red-600">{errors.phone}</p>}
-                  </div>
-                </div>
+                <div className="space-y-2"><Label htmlFor="notes">Indicaciones (opcional)</Label><Input id="notes" placeholder="Portón verde, tocar timbre..." value={form.notes} onChange={e => setField("notes", e.target.value)} /></div>
               </CardContent>
             </Card>
 
-            <Card className="mt-6">
-              <CardHeader>
-                <CardTitle>Método de Pago</CardTitle>
-                <CardDescription>Selecciona cómo deseas pagar</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="paymentMethod">Método de pago</Label>
-                  <select
-                    id="paymentMethod"
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  >
-                    {(storeSettings?.paymentMethods ?? "transferencia").split(",").map((method) => method.trim()).filter(Boolean).map((method) => (
-                      <option key={method} value={method}>{method}</option>
+            <Card>
+              <CardHeader><CardTitle>Forma de pago</CardTitle><CardDescription>Se paga contra entrega. Si al llegar prefieres otra forma, la tienda puede cobrarte de otra manera.</CardDescription></CardHeader>
+              <CardContent className="space-y-3">
+                {common.length === 0 ? (
+                  <p className="text-sm text-red-600">Las tiendas de tu carrito no comparten una forma de pago. Haz pedidos por separado.</p>
+                ) : common.map(item => (
+                  <label key={item} className={`flex gap-3 rounded-lg border p-3 cursor-pointer ${selected === item ? "border-blue-600 bg-blue-50" : ""}`}>
+                    <input type="radio" name="payment" className="mt-1" checked={selected === item} onChange={() => setMethod(item)} />
+                    <span><span className="font-semibold">{PAYMENT_METHOD_INFO[item].label}</span><span className="block text-sm text-slate-600">{PAYMENT_METHOD_INFO[item].help}</span></span>
+                  </label>
+                ))}
+                {selected === "transferencia" && groups.some(group => group.paymentAlias) && (
+                  <div className="rounded-lg bg-slate-100 p-3 text-sm space-y-1">
+                    <p className="font-semibold">Datos para transferir</p>
+                    {groups.map(group => <p key={group.sellerId}>{group.sellerName}: <strong>{group.paymentAlias || "consulta a la tienda"}</strong></p>)}
+                  </div>
+                )}
+                {selected === "efectivo" && (
+                  <div className="space-y-3">
+                    {groups.map(group => (
+                      <div key={group.sellerId} className="space-y-1">
+                        <Label htmlFor={`cash${group.sellerId}`}>¿Con cuánto pagarás en {group.sellerName}? (opcional)</Label>
+                        <Input id={`cash${group.sellerId}`} inputMode="numeric" placeholder={`Mínimo ${formatGs(group.total)}`} value={cash[group.sellerId] ?? ""} onChange={e => { setCash(prev => ({ ...prev, [group.sellerId]: e.target.value.replace(/\D/g, "") })); setErrors(prev => ({ ...prev, [`cash${group.sellerId}`]: "" })); }} />
+                        {errors[`cash${group.sellerId}`] && <p className="text-xs text-red-600">{errors[`cash${group.sellerId}`]}</p>}
+                      </div>
                     ))}
-                  </select>
-                  {storeSettings?.paymentAlias && <p className="text-sm text-slate-600">Alias de transferencia: <strong>{storeSettings.paymentAlias}</strong></p>}
-                </div>
-
-                <div className="bg-slate-100 border border-slate-300 rounded-lg p-4 opacity-50">
-                  <p className="font-semibold text-slate-700 mb-2">Stripe (Próximamente)</p>
-                  <p className="text-sm text-slate-600">
-                    Pagos internacionales con Stripe
-                  </p>
-                </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
 
-          {/* Order Summary */}
-          <div className="lg:col-span-1">
+          <aside>
             <Card className="sticky top-20">
-              <CardHeader>
-                <CardTitle>Resumen de Orden</CardTitle>
-              </CardHeader>
+              <CardHeader><CardTitle>Resumen</CardTitle></CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-2 border-b pb-4">
-                  <div className="flex justify-between">
-                    <span className="text-slate-600">Subtotal</span>
-                    <span className="font-semibold">₲{(subtotal / 1000).toFixed(0)}k</span>
+                {groups.map(group => (
+                  <div key={group.sellerId} className="space-y-1 border-b pb-3 text-sm">
+                    <p className="font-semibold">{group.sellerName}</p>
+                    {group.items.map(item => <p key={item.productId} className="flex justify-between text-slate-600"><span>{item.quantity} × {item.name}</span><span>{formatGs(item.price * item.quantity)}</span></p>)}
+                    <p className="flex justify-between text-slate-600"><span>Envío</span><span>{group.shipping ? formatGs(group.shipping) : "Gratis"}</span></p>
+                    <p className="flex justify-between font-semibold"><span>Subtotal tienda</span><span>{formatGs(group.total)}</span></p>
+                    {group.problems.map(problem => <p key={problem} className="text-red-600">{problem}</p>)}
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-600">Envío</span>
-                    <span className="font-semibold">₲{(orderData.shipping / 1000).toFixed(0)}k</span>
-                  </div>
-                  {orderData.discount > 0 && (
-                    <div className="flex justify-between text-green-600">
-                      <span>Descuento</span>
-                      <span className="font-semibold">-₲{(orderData.discount / 1000).toFixed(0)}k</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex justify-between text-lg font-bold">
-                  <span>Total</span>
-                  <span className="text-blue-600">₲{(total / 1000).toFixed(0)}k</span>
-                </div>
-
-                <Button
-                  onClick={handleProcessPayment}
-                  disabled={isProcessing || cartItems.length === 0}
-                  size="lg"
-                  className="w-full"
-                >
-                  {isProcessing ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Procesando...
-                    </>
-                  ) : (
-                    "Proceder al Pago"
-                  )}
+                ))}
+                <p className="flex justify-between text-lg font-bold"><span>Total a pagar</span><span className="text-blue-600">{formatGs(grandTotal)}</span></p>
+                <Button className="w-full" size="lg" disabled={checkout.isPending || blocked || !selected} onClick={confirm}>
+                  {checkout.isPending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Enviando...</> : "Confirmar pedido"}
                 </Button>
-
-                <p className="text-xs text-slate-500 text-center">
-                  Al hacer clic, aceptas nuestros términos y condiciones
-                </p>
+                {blocked && <p className="text-xs text-red-600 text-center">Corrige tu carrito antes de continuar.</p>}
+                <Link href="/cart"><a className="block text-center text-sm text-blue-600">Volver al carrito</a></Link>
               </CardContent>
             </Card>
-          </div>
+          </aside>
         </div>
-      </div>
-
+      </main>
       <Footer />
     </div>
   );

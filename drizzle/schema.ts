@@ -267,6 +267,15 @@ export const orders = mysqlTable("orders", {
   deliveryAddress: text("deliveryAddress"),
   phone: varchar("phone", { length: 30 }),
   paymentMethod: varchar("paymentMethod", { length: 80 }),
+  /** Estado del cobro: pending hasta que la tienda o el repartidor registra el pago. */
+  paymentStatus: varchar("paymentStatus", { length: 20 }).default("pending").notNull(),
+  /** Efectivo: monto con el que dice que pagará el cliente, para preparar el cambio. */
+  cashTendered: int("cashTendered"),
+  /** Forma de pago realmente usada al cobrar (puede diferir de la elegida). */
+  paidMethod: varchar("paidMethod", { length: 80 }),
+  paymentReference: varchar("paymentReference", { length: 120 }),
+  paidAt: timestamp("paidAt"),
+  paidBy: int("paidBy"),
   notes: text("notes"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

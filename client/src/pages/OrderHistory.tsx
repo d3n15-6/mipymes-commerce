@@ -6,14 +6,23 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, Package, CheckCircle, XCircle, Clock } from "lucide-react";
+import { Link } from "wouter";
+import { toast } from "sonner";
+import { paymentMethodLabel } from "@shared/payments";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 
 export default function OrderHistory() {
   const { user } = useAuth();
+  const utils = trpc.useUtils();
   const { data: orders = [], isLoading } = trpc.orders.getByBuyer.useQuery(undefined, {
     enabled: !!user,
   });
+  const cancel = trpc.orders.updateStatus.useMutation({
+    onSuccess: () => { toast.success("Pedido cancelado"); utils.orders.getByBuyer.invalidate(); },
+    onError: error => toast.error(error.message),
+  });
+  const money = (value: number) => `₲ ${Number(value || 0).toLocaleString("es-PY")}`;
 
   if (!user) {
     return (
@@ -91,7 +100,7 @@ export default function OrderHistory() {
               <Package className="h-16 w-16 text-slate-300 mb-4" />
               <h3 className="text-lg font-semibold mb-2">No hay órdenes</h3>
               <p className="text-slate-600 mb-6">Aún no has realizado ninguna compra</p>
-              <Button>Explorar Catálogo</Button>
+              <Link href="/catalog"><a><Button>Explorar Catálogo</Button></a></Link>
             </CardContent>
           </Card>
         ) : (
@@ -116,15 +125,11 @@ export default function OrderHistory() {
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div>
                       <p className="text-sm text-slate-600">Total</p>
-                      <p className="text-lg font-bold text-blue-600">
-                        ₲{(order.totalAmount / 1000).toFixed(0)}k
-                      </p>
+                      <p className="text-lg font-bold text-blue-600">{money(order.totalAmount)}</p>
                     </div>
                     <div>
                       <p className="text-sm text-slate-600">Envío</p>
-                      <p className="text-lg font-semibold">
-                        ₲{(order.shipping / 1000).toFixed(0)}k
-                      </p>
+                      <p className="text-lg font-semibold">{order.shipping ? money(order.shipping) : "Gratis"}</p>
                     </div>
                     {order.discount > 0 && (
                       <div>
@@ -135,15 +140,19 @@ export default function OrderHistory() {
                       </div>
                     )}
                     <div>
-                      <p className="text-sm text-slate-600">Vendedor ID</p>
-                      <p className="text-lg font-semibold">#{order.sellerId}</p>
+                      <p className="text-sm text-slate-600">Pago</p>
+                      <p className="font-semibold">{paymentMethodLabel(order.paidMethod || order.paymentMethod)}</p>
+                      <p className={order.paymentStatus === "paid" ? "text-sm text-green-700" : "text-sm text-amber-700"}>{order.paymentStatus === "paid" ? "Cobrado" : "Pagas al recibir"}</p>
                     </div>
                   </div>
 
                   <div className="mt-4 pt-4 border-t flex gap-2">
-                    <Button variant="outline" size="sm">
-                      Ver Detalles
-                    </Button>
+                    {order.status === 'pending' && (
+                      <Button variant="outline" size="sm" disabled={cancel.isPending}
+                        onClick={() => { if (window.confirm(`¿Cancelar la orden #${order.id}?`)) cancel.mutate({ orderId: order.id, status: "cancelled" }); }}>
+                        Cancelar pedido
+                      </Button>
+                    )}
                     {order.status === 'completed' && (
                       <Button variant="outline" size="sm">
                         Dejar Reseña
