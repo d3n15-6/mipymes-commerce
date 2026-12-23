@@ -36,7 +36,7 @@ export default function CreateProduct() {
   const { user, loading: authLoading } = useAuth();
   const [, navigate] = useLocation();
   const enabled = user?.role === "seller";
-  const categoriesQuery = trpc.products.getCategories.useQuery();
+  const categoriesQuery = trpc.products.getCategoriesForSeller.useQuery();
   const createProduct = trpc.products.create.useMutation({
     onSuccess: () => {
       toast.success("Producto creado correctamente");
