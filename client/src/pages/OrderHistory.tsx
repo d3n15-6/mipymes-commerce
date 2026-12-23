@@ -110,7 +110,11 @@ export default function OrderHistory() {
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between">
                     <div>
-                      <CardTitle className="text-lg">Orden #{order.id}</CardTitle>
+                      <CardTitle className="text-lg">
+                        <Link href={`/orders/${order.id}`} className="text-blue-700 hover:text-blue-900 hover:underline">
+                          Orden #{order.id}
+                        </Link>
+                      </CardTitle>
                       <CardDescription>
                         {format(new Date(order.createdAt), "dd 'de' MMMM 'de' yyyy", { locale: es })}
                       </CardDescription>

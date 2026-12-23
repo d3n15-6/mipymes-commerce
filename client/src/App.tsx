@@ -15,6 +15,7 @@ import Wishlist from "@/pages/Wishlist";
 import PaymentSettings from "@/pages/PaymentSettings";
 import Checkout from "@/pages/Checkout";
 import OrderHistory from "@/pages/OrderHistory";
+import OrderDetail from "@/pages/OrderDetail";
 import AdminDashboard from "@/pages/AdminDashboard";
 import Notifications from "@/pages/Notifications";
 import DriverPortal from "@/pages/DriverPortal";
@@ -43,6 +44,7 @@ function Router() {
       <Route path="/wishlist" component={Wishlist} />
       <Route path="/payment-settings" component={PaymentSettings} />
       <Route path="/checkout" component={Checkout} />
+      <Route path="/orders/:id" component={OrderDetail} />
       <Route path="/orders" component={OrderHistory} />
       <Route path="/notifications" component={Notifications} />
       <Route path="/admin" component={AdminDashboard} />

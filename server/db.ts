@@ -687,6 +687,43 @@ export async function getSellerOrderDetails(orderId: number, sellerId: number) {
   };
 }
 
+export async function getBuyerOrderDetails(orderId: number, buyerId: number) {
+  const db = await getDb();
+  if (!db) return null;
+
+  const orderRows = await db.select({
+    order: orders,
+    customerName: users.name,
+    customerEmail: users.email,
+  })
+    .from(orders)
+    .leftJoin(users, eq(users.id, orders.buyerId))
+    .where(and(eq(orders.id, orderId), eq(orders.buyerId, buyerId)))
+    .limit(1);
+
+  const row = orderRows[0];
+  if (!row) return null;
+
+  const items = await db.select({
+    id: orderItems.id,
+    productId: orderItems.productId,
+    quantity: orderItems.quantity,
+    priceAtPurchase: orderItems.priceAtPurchase,
+    productName: products.name,
+    imageUrl: products.imageUrl,
+  })
+    .from(orderItems)
+    .leftJoin(products, eq(products.id, orderItems.productId))
+    .where(eq(orderItems.orderId, orderId));
+
+  return {
+    order: row.order,
+    customer: { name: row.customerName, email: row.customerEmail },
+    items,
+    history: await getOrderStatusHistory(orderId),
+  };
+}
+
 export async function getOrdersByBuyer(buyerId: number) {
   const db = await getDb();
   if (!db) return [];
