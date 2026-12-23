@@ -120,6 +120,13 @@
       "when": 1797989470048,
       "tag": "0016_seller_categories_customers",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "5",
+      "when": 1798022515504,
+      "tag": "0017_driver_invitations",
+      "breakpoints": true
     }
   ]
 }

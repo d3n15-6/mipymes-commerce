@@ -309,6 +309,8 @@ export const deliveryDrivers = mysqlTable("deliveryDrivers", {
   id: int("id").autoincrement().primaryKey(),
   sellerId: int("sellerId").notNull(),
   userId: int("userId"),
+  /** Correo con el que la tienda invitó al repartidor; userId se completa cuando acepta. */
+  email: varchar("email", { length: 320 }),
   name: varchar("name", { length: 160 }).notNull(),
   phone: varchar("phone", { length: 30 }).notNull(),
   vehicleType: varchar("vehicleType", { length: 40 }).default("motocicleta").notNull(),

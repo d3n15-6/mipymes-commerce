@@ -4,7 +4,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import { PAYMENT_METHODS } from "../shared/payments";
-import { assertCategoryAvailable, getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, getCheckoutPreview, checkoutCart, registerOrderPayment, getPublicProducts, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts, getSellerInventory, adjustProductStock, getSellerInventoryReservations, getCategoriesForSeller, createSellerCategory, getSellerCustomers, createSellerCustomer, importSellerCustomers } from "./db";
+import { assertCategoryAvailable, getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, removeDeliveryDriver, getDriverInvitations, acceptDriverInvitation, registerDriverCollection, getCheckoutPreview, checkoutCart, registerOrderPayment, getPublicProducts, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts, getSellerInventory, adjustProductStock, getSellerInventoryReservations, getCategoriesForSeller, createSellerCategory, getSellerCustomers, createSellerCustomer, importSellerCustomers } from "./db";
 
 
 export const appRouter = router({
@@ -433,10 +433,30 @@ export const appRouter = router({
       return getDeliveryDriversBySeller(ctx.user.id);
     }),
     registerDriver: protectedProcedure
-      .input(z.object({ name: z.string().trim().min(2).max(160), phone: z.string().trim().min(7).max(30), vehicleType: z.string().trim().min(2).max(40), vehiclePlate: z.string().trim().max(30).optional(), coverageDepartments: z.string().trim().max(500).optional() }))
+      .input(z.object({ email: z.string().trim().toLowerCase().email().max(320).optional(), name: z.string().trim().min(2).max(160), phone: z.string().trim().min(7).max(30), vehicleType: z.string().trim().min(2).max(40), vehiclePlate: z.string().trim().max(30).optional(), coverageDepartments: z.string().trim().max(500).optional() }))
       .mutation(async ({ ctx, input }) => {
         if (ctx.user.role !== "seller") throw new Error("Only sellers can manage delivery");
         return { driverId: await createDeliveryDriver(ctx.user.id, { ...input, isAvailable: 1, isActive: 1 }) };
+      }),
+    removeDriver: protectedProcedure
+      .input(z.object({ driverId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "seller") throw new Error("Only sellers can manage delivery");
+        return removeDeliveryDriver(ctx.user.id, input.driverId);
+      }),
+    myInvitations: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role === "admin" || ctx.user.role === "seller") return [];
+      return getDriverInvitations(ctx.user.email);
+    }),
+    acceptInvitation: protectedProcedure
+      .input(z.object({ driverId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => acceptDriverInvitation({ driverId: input.driverId, user: { id: ctx.user.id, email: ctx.user.email ?? null, role: ctx.user.role } })),
+    collectPayment: protectedProcedure
+      .input(z.object({ assignmentId: z.number().int().positive(), method: z.enum(PAYMENT_METHODS), reference: z.string().trim().max(120).optional() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "driver") throw new Error("Only delivery drivers can collect payments");
+        const result = await registerDriverCollection({ userId: ctx.user.id, ...input });
+        return { success: true, changed: result.changed };
       }),
     carriers: protectedProcedure.query(() => getShippingCarriers()),
     registerCarrier: adminProcedure

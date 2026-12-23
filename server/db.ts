@@ -100,7 +100,7 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-export async function setUserRole(userId: number, role: "user" | "buyer" | "seller") {
+export async function setUserRole(userId: number, role: "user" | "buyer" | "seller" | "driver") {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   await db.update(users).set({ role }).where(eq(users.id, userId));
@@ -708,8 +708,79 @@ export async function getDeliveryDriversBySeller(sellerId: number) {
 export async function createDeliveryDriver(sellerId: number, data: Omit<InsertDeliveryDriver, "id" | "sellerId" | "createdAt" | "updatedAt">) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  const result = await db.insert(deliveryDrivers).values({ ...data, sellerId });
+  const email = data.email?.trim().toLowerCase() || null;
+  if (email) {
+    const [duplicate] = await db.select({ id: deliveryDrivers.id }).from(deliveryDrivers)
+      .where(and(eq(deliveryDrivers.sellerId, sellerId), eq(deliveryDrivers.email, email), eq(deliveryDrivers.isActive, 1))).limit(1);
+    if (duplicate) throw new Error("Ya invitaste a un repartidor con ese correo");
+  }
+  const result = await db.insert(deliveryDrivers).values({ ...data, email, userId: null, sellerId });
   return result[0].insertId;
+}
+
+/** Invitaciones pendientes para el correo de la cuenta (la cuenta aún no está vinculada). */
+export async function getDriverInvitations(email: string | null | undefined) {
+  const db = await getDb();
+  const clean = email?.trim().toLowerCase();
+  if (!db || !clean) return [];
+  return db.select({
+    id: deliveryDrivers.id, name: deliveryDrivers.name, sellerId: deliveryDrivers.sellerId, storeName: sellerProfiles.businessName,
+  }).from(deliveryDrivers)
+    .innerJoin(sellerProfiles, eq(sellerProfiles.userId, deliveryDrivers.sellerId))
+    .where(and(eq(deliveryDrivers.email, clean), sql`${deliveryDrivers.userId} IS NULL`, eq(deliveryDrivers.isActive, 1)));
+}
+
+/** El repartidor acepta: su cuenta queda vinculada y pasa a tener el rol de repartidor. */
+export async function acceptDriverInvitation(input: { driverId: number; user: { id: number; email: string | null; role: string } }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  if (input.user.role === "admin" || input.user.role === "seller") throw new Error("Una cuenta de administrador o de vendedor no puede ser repartidor. Usa otra cuenta.");
+  const email = input.user.email?.trim().toLowerCase();
+  if (!email) throw new Error("Tu cuenta no tiene un correo para validar la invitación");
+  const result = await db.update(deliveryDrivers).set({ userId: input.user.id })
+    .where(and(eq(deliveryDrivers.id, input.driverId), eq(deliveryDrivers.email, email), sql`${deliveryDrivers.userId} IS NULL`, eq(deliveryDrivers.isActive, 1)));
+  if (result[0].affectedRows !== 1) throw new Error("La invitación ya no está disponible");
+  await setUserRole(input.user.id, "driver");
+  return { success: true };
+}
+
+/** La tienda desvincula o da de baja a un repartidor propio. */
+export async function removeDeliveryDriver(sellerId: number, driverId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [driver] = await db.select().from(deliveryDrivers).where(and(eq(deliveryDrivers.id, driverId), eq(deliveryDrivers.sellerId, sellerId))).limit(1);
+  if (!driver) throw new Error("Repartidor no encontrado");
+  const [open] = await db.select({ id: deliveryAssignments.id }).from(deliveryAssignments)
+    .where(and(eq(deliveryAssignments.driverId, driverId), inArray(deliveryAssignments.status, ["notified", "accepted", "picked_up"]))).limit(1);
+  if (open) throw new Error("Este repartidor tiene entregas en curso");
+  await db.update(deliveryDrivers).set({ isActive: 0, isAvailable: 0 }).where(eq(deliveryDrivers.id, driverId));
+  return { success: true };
+}
+
+/** ¿La cuenta sigue vinculada como repartidor de alguna tienda? */
+export async function isLinkedDriver(userId: number) {
+  const db = await getDb();
+  if (!db) return false;
+  const [row] = await db.select({ id: deliveryDrivers.id }).from(deliveryDrivers)
+    .where(and(eq(deliveryDrivers.userId, userId), eq(deliveryDrivers.isActive, 1))).limit(1);
+  return Boolean(row);
+}
+
+/** El repartidor cobra el pedido que tiene asignado (efectivo, POS o transferencia). */
+export async function registerDriverCollection(input: { userId: number; assignmentId: number; method: string; reference?: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const rows = await db.execute(sql`
+    SELECT da.orderId, da.status AS assignmentStatus
+    FROM deliveryAssignments da
+    INNER JOIN deliveryDrivers dd ON dd.id = da.driverId
+    WHERE da.id = ${input.assignmentId} AND dd.userId = ${input.userId} AND dd.isActive = 1
+    LIMIT 1
+  `);
+  const assignment = sqlRows(rows)[0];
+  if (!assignment) throw new Error("Entrega no encontrada para este repartidor");
+  if (assignment.assignmentStatus === "notified") throw new Error("Acepta la entrega antes de cobrar");
+  return registerOrderPayment({ orderId: Number(assignment.orderId), actorId: input.userId, actorRole: "driver", viaAssignment: true, method: input.method, reference: input.reference });
 }
 
 export async function getShippingCarriers() {
@@ -745,7 +816,8 @@ export async function getDeliveryAssignmentsByDriverUser(userId: number) {
   const db = await getDb();
   if (!db) return [];
   const result = await db.execute(sql`
-    SELECT da.*, o.totalAmount, o.status AS orderStatus, o.deliveryAddress, o.phone,
+    SELECT da.*, o.totalAmount, o.paymentMethod, o.paymentStatus, o.cashTendered, o.paidMethod, o.paymentReference,
+      o.status AS orderStatus, o.deliveryAddress, o.phone,
       sp.businessName AS storeName, sc.name AS carrierName
     FROM deliveryAssignments da
     INNER JOIN deliveryDrivers dd ON dd.id = da.driverId
@@ -1460,6 +1532,8 @@ export async function registerOrderPayment(input: {
   orderId: number;
   actorId: number;
   actorRole: string;
+  /** true solo cuando quien llama ya comprobó que la orden está asignada a este repartidor. */
+  viaAssignment?: boolean;
   method: string;
   reference?: string;
 }) {
@@ -1469,7 +1543,7 @@ export async function registerOrderPayment(input: {
   return db.transaction(async (tx) => {
     const [order] = await tx.select().from(orders).where(eq(orders.id, input.orderId)).limit(1).for("update");
     if (!order) throw new Error("Orden no encontrada");
-    if (input.actorRole !== "admin" && order.sellerId !== input.actorId) throw new Error("Unauthorized");
+    if (input.actorRole !== "admin" && !input.viaAssignment && order.sellerId !== input.actorId) throw new Error("Unauthorized");
     if (order.status === "cancelled" || order.status === "refunded") throw new Error("No se puede cobrar una orden cancelada o reembolsada");
     if (order.paymentStatus === "paid") return { changed: false, order };
     await tx.update(orders).set({
