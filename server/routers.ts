@@ -4,7 +4,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import { PAYMENT_METHODS } from "../shared/payments";
-import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, getCheckoutPreview, checkoutCart, registerOrderPayment, getPublicProducts, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts, getSellerInventory, adjustProductStock, getSellerInventoryReservations } from "./db";
+import { assertCategoryAvailable, getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, getCheckoutPreview, checkoutCart, registerOrderPayment, getPublicProducts, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts, getSellerInventory, adjustProductStock, getSellerInventoryReservations, getCategoriesForSeller, createSellerCategory, getSellerCustomers, createSellerCustomer, importSellerCustomers } from "./db";
 
 
 export const appRouter = router({
@@ -169,6 +169,16 @@ export const appRouter = router({
     getCategories: publicProcedure.query(async () => {
       return await getCategories();
     }),
+    getCategoriesForSeller: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== "seller") throw new Error("Only sellers can manage categories");
+      return await getCategoriesForSeller(ctx.user.id);
+    }),
+    createCategory: protectedProcedure
+      .input(z.object({ name: z.string().trim().min(2).max(100), description: z.string().trim().max(500).optional(), icon: z.string().trim().max(50).optional() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "seller") throw new Error("Only sellers can create categories");
+        return await createSellerCategory(ctx.user.id, input);
+      }),
     list: publicProcedure.query(async () => getPublicProducts()),
     detail: publicProcedure
       .input(z.object({ id: z.number().int().positive() }))
@@ -208,6 +218,7 @@ export const appRouter = router({
         const sellerProfile = await getSellerProfile(ctx.user.id);
         if (!sellerProfile) throw new Error("Seller profile not found");
         if (sellerProfile.isBlocked === 1) throw new Error("Store is blocked");
+        await assertCategoryAvailable(input.categoryId, ctx.user.id);
         await createProduct({
           ...input,
           sellerId: ctx.user.id,
@@ -271,6 +282,24 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         if (ctx.user.role !== "seller") throw new Error("Only sellers can manage inventory");
         return adjustProductStock({ ...input, sellerId: ctx.user.id });
+      }),
+  }),
+  customers: router({
+    list: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== "seller") throw new Error("Only sellers can view customers");
+      return await getSellerCustomers(ctx.user.id);
+    }),
+    create: protectedProcedure
+      .input(z.object({ name: z.string().trim().min(2).max(160), email: z.string().trim().email().max(320).optional().or(z.literal("")), phone: z.string().trim().max(30).optional(), address: z.string().trim().max(500).optional(), city: z.string().trim().max(100).optional(), notes: z.string().trim().max(1000).optional() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "seller") throw new Error("Only sellers can create customers");
+        return await createSellerCustomer(ctx.user.id, { ...input, email: input.email || null });
+      }),
+    import: protectedProcedure
+      .input(z.object({ rows: z.array(z.object({ name: z.string().trim().min(2).max(160), email: z.string().trim().email().max(320).optional().or(z.literal("")), phone: z.string().trim().max(30).optional(), address: z.string().trim().max(500).optional(), city: z.string().trim().max(100).optional(), notes: z.string().trim().max(1000).optional() })).min(1).max(1000) }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "seller") throw new Error("Only sellers can import customers");
+        return await importSellerCustomers(ctx.user.id, input.rows.map(row => ({ ...row, email: row.email || null })));
       }),
   }),
   stores: router({
