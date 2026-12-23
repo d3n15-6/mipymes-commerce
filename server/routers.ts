@@ -3,7 +3,8 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, getPublicProducts, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts, getSellerInventory, adjustProductStock, getSellerInventoryReservations } from "./db";
+import { PAYMENT_METHODS } from "../shared/payments";
+import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, getCheckoutPreview, checkoutCart, registerOrderPayment, getPublicProducts, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts, getSellerInventory, adjustProductStock, getSellerInventoryReservations } from "./db";
 
 
 export const appRouter = router({
@@ -439,6 +440,10 @@ export const appRouter = router({
     getByBuyer: protectedProcedure.query(async ({ ctx }) => {
       return await getOrdersByBuyer(ctx.user.id);
     }),
+    checkoutPreview: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role === "admin") return [];
+      return await getCheckoutPreview(ctx.user.id);
+    }),
     getBySeller: protectedProcedure.query(async ({ ctx }) => {
       if (ctx.user.role !== 'seller') throw new Error("Only sellers can view their orders");
       return await getOrdersBySeller(ctx.user.id);
@@ -497,6 +502,38 @@ export const appRouter = router({
           items: input.items,
         });
         return { success: true, created: result.created, orderId: result.order.id, totalAmount: result.order.totalAmount };
+      }),
+    checkout: protectedProcedure
+      .input(z.object({
+        attemptKey: z.string().trim().min(16).max(80),
+        deliveryAddress: z.string().trim().min(5).max(500),
+        phone: z.string().trim().min(7).max(30),
+        paymentMethod: z.enum(PAYMENT_METHODS),
+        notes: z.string().trim().max(500).optional(),
+        cashTendered: z.array(z.object({ sellerId: z.number().int().positive(), amount: z.number().int().positive() })).max(50).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "buyer") throw new Error("Necesitas una cuenta de comprador para hacer pedidos");
+        return checkoutCart({
+          buyerId: ctx.user.id,
+          attemptKey: input.attemptKey,
+          deliveryAddress: input.deliveryAddress,
+          phone: input.phone,
+          paymentMethod: input.paymentMethod,
+          notes: input.notes,
+          cashTendered: Object.fromEntries((input.cashTendered ?? []).map(entry => [entry.sellerId, entry.amount])),
+        });
+      }),
+    registerPayment: protectedProcedure
+      .input(z.object({
+        orderId: z.number().int().positive(),
+        method: z.enum(PAYMENT_METHODS),
+        reference: z.string().trim().max(120).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "seller" && ctx.user.role !== "admin") throw new Error("Unauthorized");
+        const result = await registerOrderPayment({ orderId: input.orderId, actorId: ctx.user.id, actorRole: ctx.user.role, method: input.method, reference: input.reference });
+        return { success: true, changed: result.changed };
       }),
     updateStatus: protectedProcedure
       .input(z.object({

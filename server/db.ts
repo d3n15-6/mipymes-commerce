@@ -2,6 +2,7 @@ import { eq, and, gte, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, inventoryReservations, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions, deliveryDrivers, InsertDeliveryDriver, shippingCarriers, InsertShippingCarrier, deliveryAssignments } from "../drizzle/schema";
 import { ENV } from './_core/env';
+import { DEFAULT_PAYMENT_METHODS, PAYMENT_METHODS, parsePaymentMethods } from "../shared/payments";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -860,6 +861,7 @@ export async function createSecureOrder(input: {
   deliveryAddress: string;
   phone: string;
   paymentMethod: string;
+  cashTendered?: number | null;
   notes?: string;
 }) {
   const db = await getDb();
@@ -868,7 +870,7 @@ export async function createSecureOrder(input: {
   for (const item of input.items) uniqueItems.set(item.productId, (uniqueItems.get(item.productId) ?? 0) + item.quantity);
   const productIds = Array.from(uniqueItems.keys());
   const settings = await getSellerStoreSettings(input.sellerId);
-  const config = settings ?? { minimumOrderAmount: 0, shippingCost: 0, freeShippingThreshold: 0, deliveryEnabled: 1, paymentMethods: "transferencia" };
+  const config = settings ?? { minimumOrderAmount: 0, shippingCost: 0, freeShippingThreshold: 0, deliveryEnabled: 1, paymentMethods: DEFAULT_PAYMENT_METHODS };
 
   return db.transaction(async (tx) => {
     const existing = await tx.select().from(orders).where(eq(orders.idempotencyKey, input.idempotencyKey)).limit(1);
@@ -878,8 +880,8 @@ export async function createSecureOrder(input: {
     if (rows.length !== productIds.length) throw new Error("Uno o más productos no existen");
     if (rows.some(product => product.sellerId !== input.sellerId || product.isActive !== 1)) throw new Error("El catálogo cambió; revisa los productos seleccionados");
 
-    const allowedPayments = String(config.paymentMethods ?? "transferencia").split(",").map(value => value.trim()).filter(Boolean);
-    if (!allowedPayments.includes(input.paymentMethod)) throw new Error("Método de pago no disponible para esta tienda");
+    const allowedPayments = parsePaymentMethods(config.paymentMethods);
+    if (!(allowedPayments as string[]).includes(input.paymentMethod)) throw new Error("Método de pago no disponible para esta tienda");
     if (!input.deliveryAddress.trim() || !input.phone.trim()) throw new Error("Dirección y teléfono son obligatorios");
 
     const lineItems = rows.map(product => {
@@ -888,8 +890,9 @@ export async function createSecureOrder(input: {
       return { product, quantity, lineTotal: product.price * quantity };
     });
     const subtotal = lineItems.reduce((total, item) => total + item.lineTotal, 0);
+    if (input.paymentMethod === "efectivo" && input.cashTendered != null && input.cashTendered < subtotal + calculateShipping(config, subtotal)) throw new Error("El monto con el que pagarás no cubre el total del pedido");
     if (subtotal < Number(config.minimumOrderAmount ?? 0)) throw new Error("El pedido no alcanza el mínimo de compra");
-    const shipping = config.deliveryEnabled === 0 || (Number(config.freeShippingThreshold ?? 0) > 0 && subtotal >= Number(config.freeShippingThreshold)) ? 0 : Number(config.shippingCost ?? 0);
+    const shipping = calculateShipping(config, subtotal);
 
     const orderResult = await tx.insert(orders).values({
       buyerId: input.buyerId,
@@ -903,6 +906,7 @@ export async function createSecureOrder(input: {
       deliveryAddress: input.deliveryAddress.trim(),
       phone: input.phone.trim(),
       paymentMethod: input.paymentMethod,
+      cashTendered: input.paymentMethod === "efectivo" ? input.cashTendered ?? null : null,
       notes: input.notes?.trim() || null,
     });
     const orderId = Number(orderResult[0].insertId);
@@ -1252,4 +1256,140 @@ export async function createAnalyticsEvent(event: { eventType: string; userId?: 
   const db = await getDb();
   if (!db) return;
   await db.insert(analyticsEvents).values(event);
+}
+
+
+type ShippingConfig = { deliveryEnabled?: number | null; freeShippingThreshold?: number | null; shippingCost?: number | null };
+
+/** Misma regla de envío para la vista previa y para el pedido real. */
+export function calculateShipping(config: ShippingConfig, subtotal: number) {
+  if (config.deliveryEnabled === 0) return 0;
+  const freeFrom = Number(config.freeShippingThreshold ?? 0);
+  if (freeFrom > 0 && subtotal >= freeFrom) return 0;
+  return Number(config.shippingCost ?? 0);
+}
+
+/** Carrito del comprador agrupado por tienda, con envío, mínimo y formas de pago de cada una. */
+export async function getCheckoutPreview(buyerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.select({
+    cartItemId: cartItems.id,
+    productId: products.id,
+    name: products.name,
+    price: products.price,
+    stock: products.stock,
+    imageUrl: products.imageUrl,
+    isActive: products.isActive,
+    sellerId: products.sellerId,
+    quantity: sql<number>`coalesce(${cartItems.quantity}, 1)`.mapWith(Number),
+    sellerName: sellerProfiles.businessName,
+    sellerBlocked: sellerProfiles.isBlocked,
+  }).from(cartItems)
+    .innerJoin(products, eq(cartItems.productId, products.id))
+    .innerJoin(sellerProfiles, eq(sellerProfiles.userId, products.sellerId))
+    .where(eq(cartItems.buyerId, buyerId));
+
+  const groups = new Map<number, typeof rows>();
+  for (const row of rows) groups.set(row.sellerId, [...(groups.get(row.sellerId) ?? []), row]);
+
+  const result = [];
+  for (const [sellerId, items] of Array.from(groups)) {
+    const settings = await getSellerStoreSettings(sellerId);
+    const config = settings ?? { minimumOrderAmount: 0, shippingCost: 0, freeShippingThreshold: 0, deliveryEnabled: 1, paymentMethods: DEFAULT_PAYMENT_METHODS, paymentAlias: null };
+    const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const shipping = calculateShipping(config, subtotal);
+    const problems = items.flatMap(item => [
+      item.isActive !== 1 || item.sellerBlocked ? `${item.name} ya no está disponible` : null,
+      (item.stock ?? 0) < item.quantity ? `${item.name}: solo quedan ${item.stock ?? 0}` : null,
+    ]).filter((value): value is string => Boolean(value));
+    if (subtotal < Number(config.minimumOrderAmount ?? 0)) problems.push(`El pedido mínimo de esta tienda es de ₲${Number(config.minimumOrderAmount).toLocaleString("es-PY")}`);
+    result.push({
+      sellerId,
+      sellerName: items[0].sellerName,
+      items: items.map(({ sellerName, sellerBlocked, isActive, ...item }) => item),
+      subtotal,
+      shipping,
+      total: subtotal + shipping,
+      paymentMethods: parsePaymentMethods(config.paymentMethods),
+      paymentAlias: config.paymentAlias ?? null,
+      problems,
+    });
+  }
+  return result;
+}
+
+/** Crea un pedido por cada tienda del carrito y quita del carrito lo que se pidió. */
+export async function checkoutCart(input: {
+  buyerId: number;
+  attemptKey: string;
+  deliveryAddress: string;
+  phone: string;
+  paymentMethod: string;
+  notes?: string;
+  cashTendered?: Record<number, number>;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const groups = await getCheckoutPreview(input.buyerId);
+  if (groups.length === 0) throw new Error("Tu carrito está vacío");
+  const created: { orderId: number; sellerId: number; sellerName: string; total: number }[] = [];
+  const failed: { sellerId: number; sellerName: string; message: string }[] = [];
+
+  for (const group of groups) {
+    try {
+      const result = await createSecureOrder({
+        buyerId: input.buyerId,
+        sellerId: group.sellerId,
+        idempotencyKey: `${input.attemptKey}:${group.sellerId}`,
+        items: group.items.map(item => ({ productId: item.productId, quantity: item.quantity })),
+        deliveryAddress: input.deliveryAddress,
+        phone: input.phone,
+        paymentMethod: input.paymentMethod,
+        cashTendered: input.cashTendered?.[group.sellerId] ?? null,
+        notes: input.notes,
+      });
+      await db.delete(cartItems).where(and(eq(cartItems.buyerId, input.buyerId), inArray(cartItems.productId, group.items.map(item => item.productId))));
+      created.push({ orderId: result.order.id, sellerId: group.sellerId, sellerName: group.sellerName, total: result.order.totalAmount });
+    } catch (error) {
+      failed.push({ sellerId: group.sellerId, sellerName: group.sellerName, message: error instanceof Error ? error.message : "No se pudo crear el pedido" });
+    }
+  }
+  return { created, failed };
+}
+
+/** La tienda (o el repartidor, a través de ella) registra el cobro y la forma de pago realmente usada. */
+export async function registerOrderPayment(input: {
+  orderId: number;
+  actorId: number;
+  actorRole: string;
+  method: string;
+  reference?: string;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  if (!(PAYMENT_METHODS as readonly string[]).includes(input.method)) throw new Error("Forma de pago no válida");
+  return db.transaction(async (tx) => {
+    const [order] = await tx.select().from(orders).where(eq(orders.id, input.orderId)).limit(1).for("update");
+    if (!order) throw new Error("Orden no encontrada");
+    if (input.actorRole !== "admin" && order.sellerId !== input.actorId) throw new Error("Unauthorized");
+    if (order.status === "cancelled" || order.status === "refunded") throw new Error("No se puede cobrar una orden cancelada o reembolsada");
+    if (order.paymentStatus === "paid") return { changed: false, order };
+    await tx.update(orders).set({
+      paymentStatus: "paid",
+      paidMethod: input.method,
+      paymentReference: input.reference?.trim() || null,
+      paidAt: new Date(),
+      paidBy: input.actorId,
+    }).where(eq(orders.id, input.orderId));
+    await tx.insert(notifications).values({
+      recipientId: order.buyerId,
+      type: "payment_received",
+      title: `Pago de la orden #${order.id} registrado`,
+      message: `Se registró el pago de ₲${Number(order.totalAmount).toLocaleString("es-PY")} de tu orden #${order.id}.`,
+      orderId: order.id,
+    });
+    const [updated] = await tx.select().from(orders).where(eq(orders.id, input.orderId)).limit(1);
+    return { changed: true, order: updated };
+  });
 }
