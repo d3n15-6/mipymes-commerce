@@ -243,6 +243,7 @@ export const appRouter = router({
         sku: z.string().trim().max(100).optional().or(z.literal("")),
         description: z.string().optional(),
         price: z.number().optional(),
+        categoryId: z.number().int().positive().optional(),
         imageUrl: z.string().url().max(2000).optional().or(z.literal("")),
         stock: z.number().int().nonnegative().optional(),
         isActive: z.boolean().optional(),
@@ -253,6 +254,7 @@ export const appRouter = router({
         if (product.sellerId !== ctx.user.id) throw new Error("Unauthorized");
         const sellerProfile = await getSellerProfile(ctx.user.id);
         if (sellerProfile?.isBlocked === 1) throw new Error("Store is blocked");
+        if (input.categoryId !== undefined) await assertCategoryAvailable(input.categoryId, ctx.user.id);
         const { id, ...changes } = input;
         await updateProduct(id, {
           ...changes,

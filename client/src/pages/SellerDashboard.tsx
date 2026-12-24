@@ -136,9 +136,9 @@ export default function SellerDashboard() {
   const openEditProduct = (product: Product) => { setEditingProductId(product.id); setProductForm({ name: product.name, sku: product.sku ?? "", price: String(product.price), stock: String(product.stock ?? 0), categoryId: String(product.categoryId), description: product.description ?? "", imageUrl: product.imageUrl ?? "", isActive: product.isActive === 1 }); setIsProductDialogOpen(true); };
 
   const saveProduct = async () => {
-    const input = { name: productForm.name.trim(), sku: productForm.sku.trim(), price: Number(productForm.price), stock: Number(productForm.stock), description: productForm.description.trim(), imageUrl: productForm.imageUrl.trim(), isActive: productForm.isActive };
+    const input = { name: productForm.name.trim(), sku: productForm.sku.trim(), price: Number(productForm.price), stock: Number(productForm.stock), categoryId: Number(productForm.categoryId), description: productForm.description.trim(), imageUrl: productForm.imageUrl.trim(), isActive: productForm.isActive };
     if (!input.name || !Number.isFinite(input.price) || input.price < 0 || !Number.isInteger(input.stock) || input.stock < 0 || !productForm.categoryId) return;
-    if (editingProductId === null) await createProduct.mutateAsync({ ...input, categoryId: Number(productForm.categoryId) });
+    if (editingProductId === null) await createProduct.mutateAsync(input);
     else await updateProduct.mutateAsync({ ...input, id: editingProductId });
     setIsProductDialogOpen(false); resetProductForm();
   };
