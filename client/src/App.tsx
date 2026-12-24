@@ -19,6 +19,7 @@ import OrderDetail from "@/pages/OrderDetail";
 import AdminDashboard from "@/pages/AdminDashboard";
 import Notifications from "@/pages/Notifications";
 import DriverPortal from "@/pages/DriverPortal";
+import Privacy from "@/pages/Privacy";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import AnalyticsTracker from "./components/AnalyticsTracker";
@@ -50,6 +51,7 @@ function Router() {
       <Route path="/admin" component={AdminDashboard} />
       <Route path="/driver-portal" component={DriverPortal} />
       <Route path="/admin-dashboard" component={AdminDashboard} />
+      <Route path="/privacy" component={Privacy} />
       <Route path="/404" component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />
