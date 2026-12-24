@@ -8,11 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export default function Catalog() {
-  const [search, setSearch] = useState("");
   const [params] = useSearchParams();
+  const [search, setSearch] = useState(params.get("q") ?? "");
   const [categoryId, setCategoryId] = useState(params.get("category") ?? "");
   // el menú de categorías cambia la dirección sin recargar la página
-  useEffect(() => { setCategoryId(params.get("category") ?? ""); }, [params]);
+  useEffect(() => { setCategoryId(params.get("category") ?? ""); setSearch(params.get("q") ?? ""); }, [params]);
   const [sort, setSort] = useState("");
   const { data: products = [], isLoading, isError } = trpc.products.list.useQuery();
   const { data: categories = [] } = trpc.products.getCategories.useQuery();
