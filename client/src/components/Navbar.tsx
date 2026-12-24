@@ -6,16 +6,6 @@ import { Link } from "wouter";
 import { Bell, ChevronDown, Heart, Menu, Search, ShoppingCart, Star, Store, UserRound, X } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 
-const categories = [
-  "Electrónica",
-  "Ropa y Moda",
-  "Alimentos",
-  "Hogar",
-  "Deportes",
-  "Belleza",
-  "Libros",
-  "Juguetes",
-];
 
 const linkClass = "whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-blue-50 hover:text-blue-700";
 
@@ -25,6 +15,7 @@ export default function Navbar() {
   const { data: unreadNotifications = 0 } = trpc.notifications.unreadCount.useQuery(undefined, { enabled: !!user });
   const [isOpen, setIsOpen] = useState(false);
   const [showCategories, setShowCategories] = useState(false);
+  const { data: categories = [] } = trpc.products.getCategories.useQuery();
   const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
@@ -67,18 +58,18 @@ export default function Navbar() {
         <nav className="hidden items-center gap-1 overflow-x-auto border-t border-slate-100 py-2 md:flex" aria-label="Navegación principal">
           <div className="relative shrink-0" onMouseEnter={() => setShowCategories(true)} onMouseLeave={() => setShowCategories(false)}>
             <button onClick={() => setShowCategories(!showCategories)} className={`${linkClass} flex items-center gap-1.5`}><span>Categorías</span><ChevronDown className="h-4 w-4" /></button>
-            {showCategories && <div className="absolute left-0 top-full z-50 mt-1 grid w-[420px] grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">{categories.map((category) => <Link key={category} href={`/catalog?category=${category}`} className="rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700">{category}</Link>)}</div>}
+            {showCategories && <div className="absolute left-0 top-full z-50 mt-1 grid w-[420px] grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">{categories.map((category) => <Link key={category.id} href={`/catalog?category=${category.id}`} onClick={() => setShowCategories(false)} className="rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700">{category.name}</Link>)}</div>}
           </div>
           <Link href="/catalog" className={linkClass}>Catálogo</Link>
           <Link href="/sellers" className={linkClass}>Directorio de tiendas</Link>
           {user && <><Link href="/profile" className={linkClass}><UserRound className="mr-1 inline h-4 w-4" />Mi perfil</Link><Link href="/orders" className={linkClass}>Mis órdenes</Link></>}
           {user?.role === "seller" && <><Link href="/seller-dashboard" className={linkClass}>Panel de vendedor</Link><Link href="/payment-settings" className={linkClass}>Configurar pagos</Link></>}
-          {user && user.role !== "seller" && user.role !== "admin" && <Link href={user.role === "driver" ? "/driver-portal" : "/register"} className={linkClass}>{user.role === "driver" ? "Mis entregas" : "Vender"}</Link>}
+          {user && user.role !== "seller" && user.role !== "admin" && user.role !== "driver" && <Link href="/register" className={linkClass}>Vender</Link>}{user && user.role !== "seller" && user.role !== "admin" && <Link href="/driver-portal" className={linkClass}>{user.role === "driver" ? "Mis entregas" : "Soy repartidor"}</Link>}
           {!user && <Link href="/register" className={linkClass}>Vender</Link>}
         </nav>
       </div>
 
-      {isOpen && <div className="border-t border-slate-200 bg-white md:hidden"><div className="mx-auto grid max-w-7xl gap-1 px-4 py-3 sm:px-6"><p className="px-2.5 pb-1 text-xs font-bold uppercase tracking-wider text-slate-400">Categorías</p>{categories.map((category) => <Link key={category} href={`/catalog?category=${category}`} onClick={() => setIsOpen(false)} className={linkClass}>{category}</Link>)}<div className="my-2 border-t border-slate-100" /><Link href="/catalog" className={linkClass}>Catálogo</Link><Link href="/sellers" className={linkClass}>Directorio de tiendas</Link><Link href="/reviews" className={linkClass}>Reseñas</Link><Link href="/wishlist" className={linkClass}>Mis favoritos</Link>{user && <Link href="/orders" className={linkClass}>Mis órdenes</Link>}{user?.role === "seller" && <Link href="/seller-dashboard" className={linkClass}>Panel de vendedor</Link>}{user && user.role !== "seller" && user.role !== "admin" && <Link href={user.role === "driver" ? "/driver-portal" : "/register"} className={linkClass}>{user.role === "driver" ? "Mis entregas" : "Vender"}</Link>}{!user && <Link href="/register" className={linkClass}>Vender</Link>}</div></div>}
+      {isOpen && <div className="border-t border-slate-200 bg-white md:hidden"><div className="mx-auto grid max-w-7xl gap-1 px-4 py-3 sm:px-6"><p className="px-2.5 pb-1 text-xs font-bold uppercase tracking-wider text-slate-400">Categorías</p>{categories.map((category) => <Link key={category.id} href={`/catalog?category=${category.id}`} onClick={() => setIsOpen(false)} className={linkClass}>{category.name}</Link>)}<div className="my-2 border-t border-slate-100" /><Link href="/catalog" className={linkClass}>Catálogo</Link><Link href="/sellers" className={linkClass}>Directorio de tiendas</Link><Link href="/reviews" className={linkClass}>Reseñas</Link><Link href="/wishlist" className={linkClass}>Mis favoritos</Link>{user && <Link href="/profile" className={linkClass}>Mi perfil</Link>}{user && <Link href="/orders" className={linkClass}>Mis órdenes</Link>}{user?.role === "seller" && <><Link href="/seller-dashboard" className={linkClass}>Panel de vendedor</Link><Link href="/payment-settings" className={linkClass}>Configurar pagos</Link></>}{user && user.role !== "seller" && user.role !== "admin" && user.role !== "driver" && <Link href="/register" className={linkClass}>Vender</Link>}{user && user.role !== "seller" && user.role !== "admin" && <Link href="/driver-portal" className={linkClass}>{user.role === "driver" ? "Mis entregas" : "Soy repartidor"}</Link>}{!user && <Link href="/register" className={linkClass}>Vender</Link>}</div></div>}
     </header>
   );
 }
