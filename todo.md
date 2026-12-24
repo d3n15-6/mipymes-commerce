@@ -194,3 +194,21 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Añadir procedimientos tRPC protegidos para listar, contar y marcar notificaciones como leídas.
 - [x] Crear la página `/notifications` y el contador responsive del Navbar.
 - [x] Validar con 20 pruebas Vitest, typecheck, build y `git diff --check`.
+
+## Antes del lanzamiento (pendiente)
+
+Datos de EJEMPLO que hay que reemplazar por los reales:
+
+- [ ] Reemplazar en `shared/business.ts` el correo (`info@mipymesmarket.com`), el teléfono (`+595 21 123 456`), la ciudad y el responsable que opera el sitio. Se usan en el pie de página, Contacto, Política de Privacidad, Términos y Soporte.
+- [ ] Revisar con un abogado la Política de Privacidad (`/privacy`) y los Términos y Condiciones (`/terms`): son textos generales, no un asesoramiento legal.
+- [ ] Revisar y completar el contenido de Sobre nosotros, Preguntas frecuentes, Guía del vendedor y Soporte para vendedores (`client/src/pages/InfoPages.tsx`).
+- [ ] Actualizar la fecha "Última actualización" en `shared/business.ts` cuando cambien los textos legales.
+
+Otros pendientes conocidos:
+
+- [ ] Dejar de devolver al navegador la clave privada de la pasarela (`payments.getConfig`) y guardarla cifrada.
+- [ ] Paginar el catálogo y la lista de productos (hoy se cargan todos juntos).
+- [ ] Conectar el buscador del encabezado con el catálogo.
+- [ ] Ignorar `backups/` en `.gitignore` y no subir respaldos al repositorio.
+- [ ] Dejar el repositorio de GitHub en privado.
+- [ ] Descartar la rama `vendedor`, ya absorbida por `categorias-clientes`.
