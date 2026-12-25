@@ -36,9 +36,11 @@ export default function Profile() {
   const notificationsQuery = trpc.notifications.list.useQuery(undefined, { enabled: isBuyer });
   const reviewsQuery = trpc.reviews.mine.useQuery(undefined, { enabled: isBuyer });
   const reviewCandidatesQuery = trpc.reviews.candidates.useQuery(undefined, { enabled: isBuyer });
+  const wishlistQuery = trpc.wishlist.getItems.useQuery(undefined, { enabled: isBuyer });
   const markNotificationRead = trpc.notifications.markRead.useMutation({ onSuccess: () => { utils.notifications.list.invalidate(); utils.notifications.unreadCount.invalidate(); } });
   const markAllNotificationsRead = trpc.notifications.markAllRead.useMutation({ onSuccess: () => { utils.notifications.list.invalidate(); utils.notifications.unreadCount.invalidate(); } });
   const createReview = trpc.reviews.create.useMutation({ onSuccess: () => { utils.reviews.mine.invalidate(); utils.reviews.candidates.invalidate(); toast.success("Reseña publicada"); }, onError: error => toast.error(error.message) });
+  const removeWishlistItem = trpc.wishlist.removeItem.useMutation({ onSuccess: () => { utils.wishlist.getItems.invalidate(); toast.success("Producto quitado de favoritos"); }, onError: error => toast.error(error.message) });
   const updateProfile = trpc.auth.updateBuyerProfile.useMutation({
     onSuccess: async () => {
       await utils.auth.getBuyerProfile.invalidate();
@@ -85,6 +87,8 @@ export default function Profile() {
           {isBuyer && <RecentNotifications notifications={notificationsQuery.data ?? []} isLoading={notificationsQuery.isLoading} isError={notificationsQuery.isError} onMarkRead={(notificationId) => markNotificationRead.mutate({ notificationId })} onMarkAllRead={() => markAllNotificationsRead.mutate()} isMarkingRead={markNotificationRead.isPending || markAllNotificationsRead.isPending} />}
 
           {isBuyer && <BuyerReviews reviews={reviewsQuery.data ?? []} candidates={reviewCandidatesQuery.data ?? []} isLoading={reviewsQuery.isLoading || reviewCandidatesQuery.isLoading} isError={reviewsQuery.isError || reviewCandidatesQuery.isError} onCreate={(input) => createReview.mutate(input)} isCreating={createReview.isPending} />}
+
+          {isBuyer && <BuyerWishlist items={wishlistQuery.data ?? []} isLoading={wishlistQuery.isLoading} isError={wishlistQuery.isError} onRemove={(productId) => removeWishlistItem.mutate({ productId })} isRemoving={removeWishlistItem.isPending} />}
 
           {isBuyer ? <Card id="datos-personales">
             <CardHeader>
@@ -173,6 +177,22 @@ function BuyerReviews({ reviews, candidates, isLoading, isError, onCreate, isCre
         {candidates.length > 0 && <div><p className="mb-3 text-sm font-semibold text-slate-900">Productos pendientes de reseña</p><div className="space-y-4">{candidates.map(candidate => { const draft = drafts[candidate.productId] ?? { rating: 5, comment: "" }; return <div key={candidate.productId} className="rounded-lg border p-4"><p className="font-medium text-slate-900">{candidate.productName || "Producto"}</p><div className="mt-3 grid gap-3 sm:grid-cols-[150px_1fr_auto]"><select value={draft.rating} onChange={event => updateDraft(candidate.productId, "rating", Number(event.target.value))} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value={5}>5 estrellas</option><option value={4}>4 estrellas</option><option value={3}>3 estrellas</option><option value={2}>2 estrellas</option><option value={1}>1 estrella</option></select><Input value={draft.comment} onChange={event => updateDraft(candidate.productId, "comment", event.target.value)} placeholder="Escribe una opinión breve" maxLength={1000} /><Button disabled={isCreating || draft.comment.trim().length < 3} onClick={() => onCreate({ productId: candidate.productId, rating: draft.rating, comment: draft.comment.trim() })}>Publicar</Button></div></div>; })}</div></div>}
         {reviews.length > 0 ? <div><p className="mb-3 text-sm font-semibold text-slate-900">Reseñas publicadas</p><div className="divide-y">{reviews.map(review => <div key={review.id} className="flex items-start justify-between gap-4 py-3 first:pt-0"><div><p className="font-medium text-slate-900">{review.productName || "Producto"}</p><p className="mt-1 text-sm text-slate-600">{review.comment}</p><p className="mt-1 text-xs text-slate-400">{new Date(review.createdAt).toLocaleDateString("es-PY")}</p></div><div className="flex shrink-0 items-center gap-1 text-yellow-500" aria-label={`${review.rating} de 5 estrellas`}>{Array.from({ length: 5 }, (_, index) => <Star key={index} className={`h-4 w-4 ${index < review.rating ? "fill-current" : "text-slate-300"}`} />)}</div></div>)}</div></div> : candidates.length === 0 && <div className="py-4 text-center text-sm text-slate-600">Todavía no tienes reseñas ni productos pendientes de valorar.</div>}
       </div>}
+    </CardContent>
+  </Card>;
+}
+
+function BuyerWishlist({ items, isLoading, isError, onRemove, isRemoving }: { items: any[]; isLoading: boolean; isError: boolean; onRemove: (productId: number) => void; isRemoving: boolean }) {
+  const recentItems = items.slice(0, 3);
+  return <Card>
+    <CardHeader className="flex-row items-center justify-between space-y-0">
+      <div><CardTitle className="flex items-center gap-2"><Heart className="h-5 w-5 text-rose-500" /> Mis favoritos</CardTitle><CardDescription>Productos guardados para volver a comprarlos después.</CardDescription></div>
+      <Link href="/wishlist" className="text-sm font-medium text-blue-700 hover:underline">Ver todos</Link>
+    </CardHeader>
+    <CardContent>
+      {isLoading ? <div className="flex items-center gap-2 py-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Cargando favoritos...</div> : isError ? <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">No se pudieron cargar tus favoritos.</div> : recentItems.length === 0 ? <div className="py-6 text-center"><Heart className="mx-auto mb-2 h-8 w-8 text-slate-300" /><p className="text-sm text-slate-600">Todavía no guardaste productos.</p><Link href="/catalog" className="mt-3 inline-block text-sm font-medium text-blue-700 hover:underline">Explorar catálogo</Link></div> : <div className="divide-y">
+        {recentItems.map(item => <div key={item.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"><Link href={`/product/${item.productId}`} className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100">{item.imageUrl ? <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" /> : <Package className="h-6 w-6 text-blue-200" />}</Link><div className="min-w-0 flex-1"><Link href={`/product/${item.productId}`} className="line-clamp-1 font-medium text-slate-900 hover:text-blue-700">{item.name}</Link><p className="text-sm text-slate-500">{item.sellerName || "Tienda"}</p><p className="text-sm font-semibold text-blue-700">₲ {Number(item.price || 0).toLocaleString("es-PY")}</p></div><Button variant="ghost" size="icon" aria-label={`Quitar ${item.name} de favoritos`} onClick={() => onRemove(item.productId)} disabled={isRemoving}><Heart className="h-4 w-4 fill-rose-500 text-rose-500" /></Button></div>)}
+      </div>}
+      {!isLoading && !isError && items.length > 3 && <Link href="/wishlist" className="mt-4 flex items-center justify-center gap-1 text-sm font-medium text-blue-700 hover:underline">Ver {items.length - 3} favoritos más <ArrowRight className="h-4 w-4" /></Link>}
     </CardContent>
   </Card>;
 }

@@ -208,6 +208,8 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Integrar en `/profile` las tres notificaciones más recientes con contador de no leídas.
 - [x] Permitir marcar una notificación o todas como leídas desde el centro de cuenta.
 - [x] Conectar reseñas persistentes al centro de cuenta y permitir valorar productos de pedidos entregados.
+- [x] Conectar la lista de favoritos persistente a `/wishlist` y mostrar un resumen en `/profile`.
+- [x] Permitir quitar favoritos y agregar productos guardados al carrito.
 - [ ] Próxima fase: reemplazar la pantalla pública `/reviews` basada en mock por datos persistentes.
 - [ ] Próxima fase: añadir preferencias de notificaciones, seguridad y direcciones guardadas.
 

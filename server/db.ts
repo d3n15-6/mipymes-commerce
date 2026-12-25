@@ -588,13 +588,37 @@ export async function getPublicProducts(productId?: number) {
 export async function getWishlistItems(buyerId: number) {
   const db = await getDb();
   if (!db) return [];
-  return await db.select().from(wishlists).where(eq(wishlists.buyerId, buyerId));
+  return await db.select({
+    id: wishlists.id,
+    productId: products.id,
+    name: products.name,
+    price: products.price,
+    stock: products.stock,
+    imageUrl: products.imageUrl,
+    rating: products.rating,
+    totalReviews: products.totalReviews,
+    sellerName: sellerProfiles.businessName,
+    createdAt: wishlists.createdAt,
+  }).from(wishlists)
+    .innerJoin(products, eq(products.id, wishlists.productId))
+    .innerJoin(sellerProfiles, eq(sellerProfiles.userId, products.sellerId))
+    .where(and(eq(wishlists.buyerId, buyerId), eq(products.isActive, 1)))
+    .orderBy(sql`${wishlists.createdAt} DESC`);
 }
 
 export async function addToWishlist(buyerId: number, productId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
+  const existing = await db.select({ id: wishlists.id }).from(wishlists)
+    .where(and(eq(wishlists.buyerId, buyerId), eq(wishlists.productId, productId))).limit(1);
+  if (existing.length > 0) return;
   await db.insert(wishlists).values({ buyerId, productId });
+}
+
+export async function removeFromWishlist(buyerId: number, productId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(wishlists).where(and(eq(wishlists.buyerId, buyerId), eq(wishlists.productId, productId)));
 }
 
 // TODO: add feature queries here as your schema grows.
