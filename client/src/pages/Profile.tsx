@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { AlertCircle, ArrowRight, Bell, Check, CheckCircle2, ClipboardList, Clock3, Heart, Loader2, Package, Save, Settings2, ShoppingBag, UserRound, XCircle } from "lucide-react";
+import { AlertCircle, ArrowRight, Bell, Check, CheckCircle2, ClipboardList, Clock3, Heart, Loader2, Package, Save, Settings2, ShoppingBag, Star, UserRound, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 const roleLabel: Record<string, string> = { buyer: "Comprador", seller: "Vendedor", driver: "Repartidor", admin: "Administrador", user: "Cuenta sin perfil" };
@@ -34,8 +34,11 @@ export default function Profile() {
   const profileQuery = trpc.auth.getBuyerProfile.useQuery(undefined, { enabled: isBuyer });
   const ordersQuery = trpc.orders.getByBuyer.useQuery(undefined, { enabled: isBuyer });
   const notificationsQuery = trpc.notifications.list.useQuery(undefined, { enabled: isBuyer });
+  const reviewsQuery = trpc.reviews.mine.useQuery(undefined, { enabled: isBuyer });
+  const reviewCandidatesQuery = trpc.reviews.candidates.useQuery(undefined, { enabled: isBuyer });
   const markNotificationRead = trpc.notifications.markRead.useMutation({ onSuccess: () => { utils.notifications.list.invalidate(); utils.notifications.unreadCount.invalidate(); } });
   const markAllNotificationsRead = trpc.notifications.markAllRead.useMutation({ onSuccess: () => { utils.notifications.list.invalidate(); utils.notifications.unreadCount.invalidate(); } });
+  const createReview = trpc.reviews.create.useMutation({ onSuccess: () => { utils.reviews.mine.invalidate(); utils.reviews.candidates.invalidate(); toast.success("Reseña publicada"); }, onError: error => toast.error(error.message) });
   const updateProfile = trpc.auth.updateBuyerProfile.useMutation({
     onSuccess: async () => {
       await utils.auth.getBuyerProfile.invalidate();
@@ -80,6 +83,8 @@ export default function Profile() {
           {isBuyer && <RecentOrders orders={ordersQuery.data ?? []} isLoading={ordersQuery.isLoading} isError={ordersQuery.isError} />}
 
           {isBuyer && <RecentNotifications notifications={notificationsQuery.data ?? []} isLoading={notificationsQuery.isLoading} isError={notificationsQuery.isError} onMarkRead={(notificationId) => markNotificationRead.mutate({ notificationId })} onMarkAllRead={() => markAllNotificationsRead.mutate()} isMarkingRead={markNotificationRead.isPending || markAllNotificationsRead.isPending} />}
+
+          {isBuyer && <BuyerReviews reviews={reviewsQuery.data ?? []} candidates={reviewCandidatesQuery.data ?? []} isLoading={reviewsQuery.isLoading || reviewCandidatesQuery.isLoading} isError={reviewsQuery.isError || reviewCandidatesQuery.isError} onCreate={(input) => createReview.mutate(input)} isCreating={createReview.isPending} />}
 
           {isBuyer ? <Card id="datos-personales">
             <CardHeader>
@@ -154,6 +159,20 @@ function RecentNotifications({ notifications, isLoading, isError, onMarkRead, on
     <CardContent>
       {isLoading ? <div className="flex items-center gap-2 py-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Cargando notificaciones...</div> : isError ? <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">No se pudieron cargar tus notificaciones.</div> : recentNotifications.length === 0 ? <div className="py-6 text-center"><Bell className="mx-auto mb-2 h-8 w-8 text-slate-300" /><p className="text-sm text-slate-600">No tienes notificaciones todavía.</p></div> : <div className="divide-y">{recentNotifications.map(notification => <div key={notification.id} className={`flex items-start gap-3 py-4 first:pt-0 last:pb-0 ${notification.readAt ? "opacity-65" : ""}`}><div className={`mt-0.5 rounded-full p-2 ${notification.readAt ? "bg-slate-100 text-slate-500" : "bg-blue-100 text-blue-700"}`}><Bell className="h-4 w-4" /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium text-slate-900">{notification.title}</p>{!notification.readAt && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">Nueva</span>}</div><p className="mt-1 text-sm text-slate-600">{notification.message}</p><p className="mt-1 text-xs text-slate-400">{new Date(notification.createdAt).toLocaleString("es-PY")}</p></div>{!notification.readAt && <Button size="sm" variant="ghost" onClick={() => onMarkRead(notification.id)} disabled={isMarkingRead}>Leer</Button>}</div>)}</div>}
       {!isLoading && !isError && recentNotifications.length > 0 && <Link href="/notifications" className="mt-4 flex items-center justify-center text-sm font-medium text-blue-700 hover:underline sm:hidden">Ver todas las notificaciones</Link>}
+    </CardContent>
+  </Card>;
+}
+
+function BuyerReviews({ reviews, candidates, isLoading, isError, onCreate, isCreating }: { reviews: any[]; candidates: any[]; isLoading: boolean; isError: boolean; onCreate: (input: { productId: number; rating: number; comment: string }) => void; isCreating: boolean }) {
+  const [drafts, setDrafts] = useState<Record<number, { rating: number; comment: string }>>({});
+  const updateDraft = (productId: number, field: "rating" | "comment", value: string | number) => setDrafts(current => ({ ...current, [productId]: { rating: current[productId]?.rating ?? 5, comment: current[productId]?.comment ?? "", [field]: value } }));
+  return <Card>
+    <CardHeader><CardTitle className="flex items-center gap-2"><Star className="h-5 w-5 text-yellow-500" /> Mis reseñas</CardTitle><CardDescription>Comparte tu experiencia sobre productos de pedidos entregados.</CardDescription></CardHeader>
+    <CardContent>
+      {isLoading ? <div className="flex items-center gap-2 py-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Cargando reseñas...</div> : isError ? <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">No se pudieron cargar tus reseñas.</div> : <div className="space-y-5">
+        {candidates.length > 0 && <div><p className="mb-3 text-sm font-semibold text-slate-900">Productos pendientes de reseña</p><div className="space-y-4">{candidates.map(candidate => { const draft = drafts[candidate.productId] ?? { rating: 5, comment: "" }; return <div key={candidate.productId} className="rounded-lg border p-4"><p className="font-medium text-slate-900">{candidate.productName || "Producto"}</p><div className="mt-3 grid gap-3 sm:grid-cols-[150px_1fr_auto]"><select value={draft.rating} onChange={event => updateDraft(candidate.productId, "rating", Number(event.target.value))} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value={5}>5 estrellas</option><option value={4}>4 estrellas</option><option value={3}>3 estrellas</option><option value={2}>2 estrellas</option><option value={1}>1 estrella</option></select><Input value={draft.comment} onChange={event => updateDraft(candidate.productId, "comment", event.target.value)} placeholder="Escribe una opinión breve" maxLength={1000} /><Button disabled={isCreating || draft.comment.trim().length < 3} onClick={() => onCreate({ productId: candidate.productId, rating: draft.rating, comment: draft.comment.trim() })}>Publicar</Button></div></div>; })}</div></div>}
+        {reviews.length > 0 ? <div><p className="mb-3 text-sm font-semibold text-slate-900">Reseñas publicadas</p><div className="divide-y">{reviews.map(review => <div key={review.id} className="flex items-start justify-between gap-4 py-3 first:pt-0"><div><p className="font-medium text-slate-900">{review.productName || "Producto"}</p><p className="mt-1 text-sm text-slate-600">{review.comment}</p><p className="mt-1 text-xs text-slate-400">{new Date(review.createdAt).toLocaleDateString("es-PY")}</p></div><div className="flex shrink-0 items-center gap-1 text-yellow-500" aria-label={`${review.rating} de 5 estrellas`}>{Array.from({ length: 5 }, (_, index) => <Star key={index} className={`h-4 w-4 ${index < review.rating ? "fill-current" : "text-slate-300"}`} />)}</div></div>)}</div></div> : candidates.length === 0 && <div className="py-4 text-center text-sm text-slate-600">Todavía no tienes reseñas ni productos pendientes de valorar.</div>}
+      </div>}
     </CardContent>
   </Card>;
 }

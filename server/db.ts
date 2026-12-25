@@ -724,6 +724,53 @@ export async function getBuyerOrderDetails(orderId: number, buyerId: number) {
   };
 }
 
+export async function getBuyerReviews(buyerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    id: productReviews.id,
+    productId: productReviews.productId,
+    rating: productReviews.rating,
+    comment: productReviews.comment,
+    createdAt: productReviews.createdAt,
+    productName: products.name,
+    imageUrl: products.imageUrl,
+  })
+    .from(productReviews)
+    .leftJoin(products, eq(products.id, productReviews.productId))
+    .where(eq(productReviews.buyerId, buyerId));
+}
+
+export async function getBuyerReviewCandidates(buyerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const purchased = await db.selectDistinct({
+    productId: products.id,
+    productName: products.name,
+    imageUrl: products.imageUrl,
+  })
+    .from(orders)
+    .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
+    .innerJoin(products, eq(products.id, orderItems.productId))
+    .where(and(eq(orders.buyerId, buyerId), inArray(orders.status, ["delivered", "completed"])));
+  const reviewed = await db.select({ productId: productReviews.productId })
+    .from(productReviews)
+    .where(eq(productReviews.buyerId, buyerId));
+  const reviewedIds = new Set(reviewed.map(item => item.productId));
+  return purchased.filter(item => !reviewedIds.has(item.productId));
+}
+
+export async function createBuyerProductReview(input: InsertProductReview) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const candidates = await getBuyerReviewCandidates(input.buyerId);
+  if (!candidates.some(item => item.productId === input.productId)) {
+    throw new Error("Solo puedes reseñar productos de pedidos entregados");
+  }
+  await db.insert(productReviews).values(input);
+  return { success: true };
+}
+
 export async function getOrdersByBuyer(buyerId: number) {
   const db = await getDb();
   if (!db) return [];
