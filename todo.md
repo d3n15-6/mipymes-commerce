@@ -195,6 +195,16 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Crear la página `/notifications` y el contador responsive del Navbar.
 - [x] Validar con 20 pruebas Vitest, typecheck, build y `git diff --check`.
 
+## Fase 24: Centro de cuenta del comprador
+
+- [x] Crear panel de datos personales en `/profile` para compradores.
+- [x] Consultar el perfil comprador real mediante `auth.getBuyerProfile`.
+- [x] Permitir editar teléfono, dirección, ciudad, país y género.
+- [x] Guardar cambios mediante `auth.updateBuyerProfile` con estados de carga, éxito y error.
+- [x] Añadir accesos rápidos al historial de compras, notificaciones, favoritos y catálogo.
+- [ ] Próxima fase: conectar reseñas y favoritos persistentes al centro de cuenta.
+- [ ] Próxima fase: añadir preferencias de notificaciones, seguridad y direcciones guardadas.
+
 ## Antes del lanzamiento (pendiente)
 
 Datos de EJEMPLO que hay que reemplazar por los reales:
