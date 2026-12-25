@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { AlertCircle, ArrowRight, CheckCircle2, ClipboardList, Clock3, Heart, Loader2, Package, Save, ShoppingBag, UserRound, XCircle } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, ClipboardList, Clock3, Heart, Loader2, Package, Save, Settings2, ShoppingBag, UserRound, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 const roleLabel: Record<string, string> = { buyer: "Comprador", seller: "Vendedor", driver: "Repartidor", admin: "Administrador", user: "Cuenta sin perfil" };
@@ -76,10 +76,10 @@ export default function Profile() {
 
           {isBuyer && <RecentOrders orders={ordersQuery.data ?? []} isLoading={ordersQuery.isLoading} isError={ordersQuery.isError} />}
 
-          {isBuyer ? <Card>
+          {isBuyer ? <Card id="datos-personales">
             <CardHeader>
-              <CardTitle>Datos personales</CardTitle>
-              <CardDescription>Usaremos esta información para facilitar tus compras y entregas.</CardDescription>
+              <CardTitle className="flex items-center gap-2"><Settings2 className="h-5 w-5 text-blue-700" /> Configuración de datos personales</CardTitle>
+              <CardDescription>Actualiza la información que usaremos para facilitar tus compras y entregas.</CardDescription>
             </CardHeader>
             <CardContent>
               {profileQuery.isLoading ? <div className="flex items-center gap-2 py-8 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Cargando tus datos...</div> : profileQuery.isError ? <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"><div className="flex items-center gap-2 font-medium"><AlertCircle className="h-4 w-4" />No se pudo cargar el perfil comprador.</div><p className="mt-1">Intenta actualizar la página antes de volver a guardar.</p></div> : <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); updateProfile.mutate({ phone: form.phone.trim() || undefined, address: form.address.trim() || undefined, city: form.city.trim() || undefined, country: form.country.trim() || undefined, gender: form.gender || undefined }); }}>
@@ -97,7 +97,7 @@ export default function Profile() {
         </div>
 
         <aside className="space-y-4">
-          <Card><CardHeader><CardTitle className="text-base">Accesos rápidos</CardTitle></CardHeader><CardContent className="grid gap-2"><QuickLink href="/orders" icon={<ClipboardList className="h-4 w-4" />} label="Historial de compras" />{isBuyer && <><QuickLink href="/notifications" icon={<CheckCircle2 className="h-4 w-4" />} label="Notificaciones" /><QuickLink href="/wishlist" icon={<Heart className="h-4 w-4" />} label="Mis favoritos" /><QuickLink href="/catalog" icon={<ShoppingBag className="h-4 w-4" />} label="Explorar catálogo" /></>}</CardContent></Card>
+          <Card><CardHeader><CardTitle className="text-base">Accesos rápidos</CardTitle></CardHeader><CardContent className="grid gap-2"><QuickLink href="/orders" icon={<ClipboardList className="h-4 w-4" />} label="Historial de compras" />{isBuyer && <><QuickLink href="/profile#datos-personales" icon={<Settings2 className="h-4 w-4" />} label="Configuración personal" /><QuickLink href="/notifications" icon={<CheckCircle2 className="h-4 w-4" />} label="Notificaciones" /><QuickLink href="/wishlist" icon={<Heart className="h-4 w-4" />} label="Mis favoritos" /><QuickLink href="/catalog" icon={<ShoppingBag className="h-4 w-4" />} label="Explorar catálogo" /></>}</CardContent></Card>
         </aside>
       </div>
     </PageLayout>

@@ -201,6 +201,7 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Consultar el perfil comprador real mediante `auth.getBuyerProfile`.
 - [x] Permitir editar teléfono, dirección, ciudad, país y género.
 - [x] Guardar cambios mediante `auth.updateBuyerProfile` con estados de carga, éxito y error.
+- [x] Identificar la sección como `Configuración de datos personales` y añadir acceso directo desde el centro de cuenta.
 - [x] Añadir accesos rápidos al historial de compras, notificaciones, favoritos y catálogo.
 - [x] Integrar en `/profile` un resumen de las tres compras más recientes con estado, fecha, total y acceso al detalle.
 - [x] Mantener `/orders` como historial completo con cancelación de pedidos pendientes y navegación a `/orders/:id`.
