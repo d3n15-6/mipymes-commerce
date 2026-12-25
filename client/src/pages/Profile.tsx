@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { AlertCircle, CheckCircle2, ClipboardList, Heart, Loader2, Save, ShoppingBag, UserRound } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, ClipboardList, Clock3, Heart, Loader2, Package, Save, ShoppingBag, UserRound, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 const roleLabel: Record<string, string> = { buyer: "Comprador", seller: "Vendedor", driver: "Repartidor", admin: "Administrador", user: "Cuenta sin perfil" };
@@ -32,6 +32,7 @@ export default function Profile() {
 
   const isBuyer = user?.role === "buyer";
   const profileQuery = trpc.auth.getBuyerProfile.useQuery(undefined, { enabled: isBuyer });
+  const ordersQuery = trpc.orders.getByBuyer.useQuery(undefined, { enabled: isBuyer });
   const updateProfile = trpc.auth.updateBuyerProfile.useMutation({
     onSuccess: async () => {
       await utils.auth.getBuyerProfile.invalidate();
@@ -73,6 +74,8 @@ export default function Profile() {
             </CardContent>
           </Card>
 
+          {isBuyer && <RecentOrders orders={ordersQuery.data ?? []} isLoading={ordersQuery.isLoading} isError={ordersQuery.isError} />}
+
           {isBuyer ? <Card>
             <CardHeader>
               <CardTitle>Datos personales</CardTitle>
@@ -103,4 +106,34 @@ export default function Profile() {
 
 function QuickLink({ href, icon, label }: { href: string; icon: ReactNode; label: string }) {
   return <Link href={href} className="flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700">{icon}{label}</Link>;
+}
+
+function RecentOrders({ orders, isLoading, isError }: { orders: any[]; isLoading: boolean; isError: boolean }) {
+  const recentOrders = [...orders].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
+  return <Card>
+    <CardHeader className="flex-row items-center justify-between space-y-0">
+      <div><CardTitle className="flex items-center gap-2"><ClipboardList className="h-5 w-5 text-blue-700" /> Compras recientes</CardTitle><CardDescription>Consulta rápidamente tus últimos pedidos.</CardDescription></div>
+      <Link href="/orders" className="hidden items-center gap-1 text-sm font-medium text-blue-700 hover:underline sm:flex">Ver historial completo <ArrowRight className="h-4 w-4" /></Link>
+    </CardHeader>
+    <CardContent>
+      {isLoading ? <div className="flex items-center gap-2 py-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Cargando compras...</div> : isError ? <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">No se pudo cargar el historial de compras.</div> : recentOrders.length === 0 ? <div className="py-6 text-center"><Package className="mx-auto mb-2 h-8 w-8 text-slate-300" /><p className="text-sm text-slate-600">Todavía no tienes compras.</p><Link href="/catalog" className="mt-3 inline-block text-sm font-medium text-blue-700 hover:underline">Explorar catálogo</Link></div> : <div className="divide-y">{recentOrders.map(order => <RecentOrderRow key={order.id} order={order} />)}</div>}
+      {!isLoading && !isError && recentOrders.length > 0 && <Link href="/orders" className="mt-4 flex items-center justify-center gap-1 text-sm font-medium text-blue-700 hover:underline sm:hidden">Ver historial completo <ArrowRight className="h-4 w-4" /></Link>}
+    </CardContent>
+  </Card>;
+}
+
+function RecentOrderRow({ order }: { order: any }) {
+  const status = order.status || "pending";
+  const statusConfig: Record<string, { label: string; className: string; icon: ReactNode }> = {
+    pending: { label: "Pendiente", className: "bg-amber-50 text-amber-700", icon: <Clock3 className="h-3.5 w-3.5" /> },
+    confirmed: { label: "Confirmada", className: "bg-blue-50 text-blue-700", icon: <Package className="h-3.5 w-3.5" /> },
+    preparing: { label: "Preparando", className: "bg-indigo-50 text-indigo-700", icon: <Package className="h-3.5 w-3.5" /> },
+    shipped: { label: "En camino", className: "bg-purple-50 text-purple-700", icon: <Package className="h-3.5 w-3.5" /> },
+    delivered: { label: "Entregada", className: "bg-green-50 text-green-700", icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
+    completed: { label: "Completada", className: "bg-green-50 text-green-700", icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
+    cancelled: { label: "Cancelada", className: "bg-red-50 text-red-700", icon: <XCircle className="h-3.5 w-3.5" /> },
+    refunded: { label: "Reembolsada", className: "bg-slate-100 text-slate-700", icon: <CheckCircle2 className="h-3.5 w-3.5" /> },
+  };
+  const config = statusConfig[status] ?? { label: status, className: "bg-slate-100 text-slate-700", icon: <Package className="h-3.5 w-3.5" /> };
+  return <div className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"><div className="min-w-0"><Link href={`/orders/${order.id}`} className="font-semibold text-slate-900 hover:text-blue-700 hover:underline">Orden #{order.id}</Link><p className="mt-1 text-xs text-slate-500">{new Date(order.createdAt).toLocaleDateString("es-PY", { day: "2-digit", month: "short", year: "numeric" })}</p></div><div className="flex items-center gap-3"><span className="font-semibold text-slate-900">₲ {Number(order.totalAmount || 0).toLocaleString("es-PY")}</span><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${config.className}`}>{config.icon}{config.label}</span><Link href={`/orders/${order.id}`} className="text-slate-400 hover:text-blue-700" aria-label={`Ver detalle de la orden ${order.id}`}><ArrowRight className="h-4 w-4" /></Link></div></div>;
 }
