@@ -4,7 +4,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import { PAYMENT_METHODS } from "../shared/payments";
-import { assertCategoryAvailable, getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, removeDeliveryDriver, getDriverInvitations, acceptDriverInvitation, registerDriverCollection, getCheckoutPreview, checkoutCart, registerOrderPayment, getPublicProducts, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getBuyerOrderDetails, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts, getSellerInventory, adjustProductStock, getSellerInventoryReservations, getCategoriesForSeller, createSellerCategory, getSellerCustomers, createSellerCustomer, importSellerCustomers } from "./db";
+import { assertCategoryAvailable, getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, removeDeliveryDriver, getDriverInvitations, acceptDriverInvitation, registerDriverCollection, getCheckoutPreview, checkoutCart, registerOrderPayment, getPublicProducts, getWishlistItems, addToWishlist, removeFromWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getBuyerOrderDetails, getBuyerReviews, getBuyerReviewCandidates, createBuyerProductReview, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts, getSellerInventory, adjustProductStock, getSellerInventoryReservations, getCategoriesForSeller, createSellerCategory, getSellerCustomers, createSellerCustomer, importSellerCustomers } from "./db";
 
 
 export const appRouter = router({
@@ -104,6 +104,13 @@ export const appRouter = router({
       await markAllNotificationsRead(ctx.user.id);
       return { success: true };
     }),
+  }),
+  reviews: router({
+    mine: protectedProcedure.query(async ({ ctx }) => getBuyerReviews(ctx.user.id)),
+    candidates: protectedProcedure.query(async ({ ctx }) => getBuyerReviewCandidates(ctx.user.id)),
+    create: protectedProcedure
+      .input(z.object({ productId: z.number().int().positive(), rating: z.number().int().min(1).max(5), comment: z.string().trim().min(3).max(1000) }))
+      .mutation(async ({ ctx, input }) => createBuyerProductReview({ ...input, buyerId: ctx.user.id })),
   }),
   admin: router({
     dashboard: adminProcedure.input(z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30) }).optional()).query(async ({ input }) => input?.days === 30 ? getAdminDashboard() : getAdminDashboardForPeriod(input?.days ?? 30)),
@@ -336,24 +343,27 @@ export const appRouter = router({
   }),
   cart: router({
     getItems: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== "buyer") return [];
       return await getCartItems(ctx.user.id);
     }),
     addItem: protectedProcedure
       .input(z.object({ productId: z.number().int().positive(), quantity: z.number().int().positive().default(1) }))
       .mutation(async ({ ctx, input }) => {
-        if (ctx.user.role === "admin") throw new Error("La cuenta administradora no puede comprar.");
+        if (ctx.user.role !== "buyer") throw new Error("Solo las cuentas compradoras pueden usar el carrito.");
         await addToCart(ctx.user.id, input.productId, input.quantity);
         return { success: true };
       }),
     removeItem: protectedProcedure
       .input(z.object({ cartItemId: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "buyer") throw new Error("Solo las cuentas compradoras pueden usar el carrito.");
         await removeFromCart(input.cartItemId, ctx.user.id);
         return { success: true };
       }),
     updateItem: protectedProcedure
       .input(z.object({ cartItemId: z.number().int().positive(), quantity: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "buyer") throw new Error("Solo las cuentas compradoras pueden usar el carrito.");
         await updateCartItem(input.cartItemId, input.quantity, ctx.user.id);
         return { success: true };
       }),
@@ -363,9 +373,15 @@ export const appRouter = router({
       return await getWishlistItems(ctx.user.id);
     }),
     addItem: protectedProcedure
-      .input(z.object({ productId: z.number() }))
+      .input(z.object({ productId: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
         await addToWishlist(ctx.user.id, input.productId);
+        return { success: true };
+      }),
+    removeItem: protectedProcedure
+      .input(z.object({ productId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        await removeFromWishlist(ctx.user.id, input.productId);
         return { success: true };
       }),
   }),
@@ -492,7 +508,7 @@ export const appRouter = router({
       return await getOrdersByBuyer(ctx.user.id);
     }),
     checkoutPreview: protectedProcedure.query(async ({ ctx }) => {
-      if (ctx.user.role === "admin") return [];
+      if (ctx.user.role !== "buyer") return [];
       return await getCheckoutPreview(ctx.user.id);
     }),
     getBySeller: protectedProcedure.query(async ({ ctx }) => {

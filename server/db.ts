@@ -588,13 +588,37 @@ export async function getPublicProducts(productId?: number) {
 export async function getWishlistItems(buyerId: number) {
   const db = await getDb();
   if (!db) return [];
-  return await db.select().from(wishlists).where(eq(wishlists.buyerId, buyerId));
+  return await db.select({
+    id: wishlists.id,
+    productId: products.id,
+    name: products.name,
+    price: products.price,
+    stock: products.stock,
+    imageUrl: products.imageUrl,
+    rating: products.rating,
+    totalReviews: products.totalReviews,
+    sellerName: sellerProfiles.businessName,
+    createdAt: wishlists.createdAt,
+  }).from(wishlists)
+    .innerJoin(products, eq(products.id, wishlists.productId))
+    .innerJoin(sellerProfiles, eq(sellerProfiles.userId, products.sellerId))
+    .where(and(eq(wishlists.buyerId, buyerId), eq(products.isActive, 1)))
+    .orderBy(sql`${wishlists.createdAt} DESC`);
 }
 
 export async function addToWishlist(buyerId: number, productId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
+  const existing = await db.select({ id: wishlists.id }).from(wishlists)
+    .where(and(eq(wishlists.buyerId, buyerId), eq(wishlists.productId, productId))).limit(1);
+  if (existing.length > 0) return;
   await db.insert(wishlists).values({ buyerId, productId });
+}
+
+export async function removeFromWishlist(buyerId: number, productId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(wishlists).where(and(eq(wishlists.buyerId, buyerId), eq(wishlists.productId, productId)));
 }
 
 // TODO: add feature queries here as your schema grows.
@@ -722,6 +746,53 @@ export async function getBuyerOrderDetails(orderId: number, buyerId: number) {
     items,
     history: await getOrderStatusHistory(orderId),
   };
+}
+
+export async function getBuyerReviews(buyerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    id: productReviews.id,
+    productId: productReviews.productId,
+    rating: productReviews.rating,
+    comment: productReviews.comment,
+    createdAt: productReviews.createdAt,
+    productName: products.name,
+    imageUrl: products.imageUrl,
+  })
+    .from(productReviews)
+    .leftJoin(products, eq(products.id, productReviews.productId))
+    .where(eq(productReviews.buyerId, buyerId));
+}
+
+export async function getBuyerReviewCandidates(buyerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const purchased = await db.selectDistinct({
+    productId: products.id,
+    productName: products.name,
+    imageUrl: products.imageUrl,
+  })
+    .from(orders)
+    .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
+    .innerJoin(products, eq(products.id, orderItems.productId))
+    .where(and(eq(orders.buyerId, buyerId), inArray(orders.status, ["delivered", "completed"])));
+  const reviewed = await db.select({ productId: productReviews.productId })
+    .from(productReviews)
+    .where(eq(productReviews.buyerId, buyerId));
+  const reviewedIds = new Set(reviewed.map(item => item.productId));
+  return purchased.filter(item => !reviewedIds.has(item.productId));
+}
+
+export async function createBuyerProductReview(input: InsertProductReview) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const candidates = await getBuyerReviewCandidates(input.buyerId);
+  if (!candidates.some(item => item.productId === input.productId)) {
+    throw new Error("Solo puedes reseñar productos de pedidos entregados");
+  }
+  await db.insert(productReviews).values(input);
+  return { success: true };
 }
 
 export async function getOrdersByBuyer(buyerId: number) {

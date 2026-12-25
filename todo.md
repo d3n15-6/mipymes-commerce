@@ -201,8 +201,18 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Consultar el perfil comprador real mediante `auth.getBuyerProfile`.
 - [x] Permitir editar teléfono, dirección, ciudad, país y género.
 - [x] Guardar cambios mediante `auth.updateBuyerProfile` con estados de carga, éxito y error.
+- [x] Identificar la sección como `Configuración de datos personales` y añadir acceso directo desde el centro de cuenta.
 - [x] Añadir accesos rápidos al historial de compras, notificaciones, favoritos y catálogo.
-- [ ] Próxima fase: conectar reseñas y favoritos persistentes al centro de cuenta.
+- [x] Integrar en `/profile` un resumen de las tres compras más recientes con estado, fecha, total y acceso al detalle.
+- [x] Mantener `/orders` como historial completo con cancelación de pedidos pendientes y navegación a `/orders/:id`.
+- [x] Integrar en `/profile` las tres notificaciones más recientes con contador de no leídas.
+- [x] Permitir marcar una notificación o todas como leídas desde el centro de cuenta.
+- [x] Conectar reseñas persistentes al centro de cuenta y permitir valorar productos de pedidos entregados.
+- [x] Conectar la lista de favoritos persistente a `/wishlist` y mostrar un resumen en `/profile`.
+- [x] Permitir quitar favoritos y agregar productos guardados al carrito.
+- [x] Precargar en checkout los datos de contacto y entrega del perfil comprador.
+- [x] Restringir carrito y checkout a cuentas compradoras, manteniendo cobros contra entrega con efectivo, transferencia y POS.
+- [ ] Próxima fase: reemplazar la pantalla pública `/reviews` basada en mock por datos persistentes.
 - [ ] Próxima fase: añadir preferencias de notificaciones, seguridad y direcciones guardadas.
 
 ## Antes del lanzamiento (pendiente)
