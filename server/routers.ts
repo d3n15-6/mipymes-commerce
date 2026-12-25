@@ -343,24 +343,27 @@ export const appRouter = router({
   }),
   cart: router({
     getItems: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== "buyer") return [];
       return await getCartItems(ctx.user.id);
     }),
     addItem: protectedProcedure
       .input(z.object({ productId: z.number().int().positive(), quantity: z.number().int().positive().default(1) }))
       .mutation(async ({ ctx, input }) => {
-        if (ctx.user.role === "admin") throw new Error("La cuenta administradora no puede comprar.");
+        if (ctx.user.role !== "buyer") throw new Error("Solo las cuentas compradoras pueden usar el carrito.");
         await addToCart(ctx.user.id, input.productId, input.quantity);
         return { success: true };
       }),
     removeItem: protectedProcedure
       .input(z.object({ cartItemId: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "buyer") throw new Error("Solo las cuentas compradoras pueden usar el carrito.");
         await removeFromCart(input.cartItemId, ctx.user.id);
         return { success: true };
       }),
     updateItem: protectedProcedure
       .input(z.object({ cartItemId: z.number().int().positive(), quantity: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "buyer") throw new Error("Solo las cuentas compradoras pueden usar el carrito.");
         await updateCartItem(input.cartItemId, input.quantity, ctx.user.id);
         return { success: true };
       }),
@@ -505,7 +508,7 @@ export const appRouter = router({
       return await getOrdersByBuyer(ctx.user.id);
     }),
     checkoutPreview: protectedProcedure.query(async ({ ctx }) => {
-      if (ctx.user.role === "admin") return [];
+      if (ctx.user.role !== "buyer") return [];
       return await getCheckoutPreview(ctx.user.id);
     }),
     getBySeller: protectedProcedure.query(async ({ ctx }) => {

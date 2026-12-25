@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
 import { AlertCircle, Loader2 } from "lucide-react";
@@ -37,12 +37,23 @@ export default function Checkout() {
   const [, navigate] = useLocation();
   const utils = trpc.useUtils();
   const { data: groups = [], isLoading } = trpc.orders.checkoutPreview.useQuery(undefined, { enabled: Boolean(user) });
+  const { data: profile } = trpc.auth.getBuyerProfile.useQuery(undefined, { enabled: user?.role === "buyer" });
   const checkout = trpc.orders.checkout.useMutation();
   const attemptKey = useRef(crypto.randomUUID());
   const [form, setForm] = useState({ address: "", city: "", phone: "", notes: "" });
   const [method, setMethod] = useState<PaymentMethod | "">("");
   const [cash, setCash] = useState<Record<number, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!profile) return;
+    setForm(current => ({
+      ...current,
+      address: current.address || profile.address || "",
+      city: current.city || profile.city || "",
+      phone: current.phone || profile.phone || "",
+    }));
+  }, [profile]);
 
   if (loading || (user && isLoading)) return <Message title="Cargando..." text="" />;
   if (!user) return <Message title="Inicia sesión para continuar" text="Necesitas una cuenta para completar tu compra." action={<Button onClick={() => startLogin()}>Iniciar sesión</Button>} />;
