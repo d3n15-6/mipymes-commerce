@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { AlertCircle, ArrowRight, CheckCircle2, ClipboardList, Clock3, Heart, Loader2, Package, Save, Settings2, ShoppingBag, UserRound, XCircle } from "lucide-react";
+import { AlertCircle, ArrowRight, Bell, Check, CheckCircle2, ClipboardList, Clock3, Heart, Loader2, Package, Save, Settings2, ShoppingBag, UserRound, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 const roleLabel: Record<string, string> = { buyer: "Comprador", seller: "Vendedor", driver: "Repartidor", admin: "Administrador", user: "Cuenta sin perfil" };
@@ -33,6 +33,9 @@ export default function Profile() {
   const isBuyer = user?.role === "buyer";
   const profileQuery = trpc.auth.getBuyerProfile.useQuery(undefined, { enabled: isBuyer });
   const ordersQuery = trpc.orders.getByBuyer.useQuery(undefined, { enabled: isBuyer });
+  const notificationsQuery = trpc.notifications.list.useQuery(undefined, { enabled: isBuyer });
+  const markNotificationRead = trpc.notifications.markRead.useMutation({ onSuccess: () => { utils.notifications.list.invalidate(); utils.notifications.unreadCount.invalidate(); } });
+  const markAllNotificationsRead = trpc.notifications.markAllRead.useMutation({ onSuccess: () => { utils.notifications.list.invalidate(); utils.notifications.unreadCount.invalidate(); } });
   const updateProfile = trpc.auth.updateBuyerProfile.useMutation({
     onSuccess: async () => {
       await utils.auth.getBuyerProfile.invalidate();
@@ -75,6 +78,8 @@ export default function Profile() {
           </Card>
 
           {isBuyer && <RecentOrders orders={ordersQuery.data ?? []} isLoading={ordersQuery.isLoading} isError={ordersQuery.isError} />}
+
+          {isBuyer && <RecentNotifications notifications={notificationsQuery.data ?? []} isLoading={notificationsQuery.isLoading} isError={notificationsQuery.isError} onMarkRead={(notificationId) => markNotificationRead.mutate({ notificationId })} onMarkAllRead={() => markAllNotificationsRead.mutate()} isMarkingRead={markNotificationRead.isPending || markAllNotificationsRead.isPending} />}
 
           {isBuyer ? <Card id="datos-personales">
             <CardHeader>
@@ -136,4 +141,19 @@ function RecentOrderRow({ order }: { order: any }) {
   };
   const config = statusConfig[status] ?? { label: status, className: "bg-slate-100 text-slate-700", icon: <Package className="h-3.5 w-3.5" /> };
   return <div className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"><div className="min-w-0"><Link href={`/orders/${order.id}`} className="font-semibold text-slate-900 hover:text-blue-700 hover:underline">Orden #{order.id}</Link><p className="mt-1 text-xs text-slate-500">{new Date(order.createdAt).toLocaleDateString("es-PY", { day: "2-digit", month: "short", year: "numeric" })}</p></div><div className="flex items-center gap-3"><span className="font-semibold text-slate-900">₲ {Number(order.totalAmount || 0).toLocaleString("es-PY")}</span><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${config.className}`}>{config.icon}{config.label}</span><Link href={`/orders/${order.id}`} className="text-slate-400 hover:text-blue-700" aria-label={`Ver detalle de la orden ${order.id}`}><ArrowRight className="h-4 w-4" /></Link></div></div>;
+}
+
+function RecentNotifications({ notifications, isLoading, isError, onMarkRead, onMarkAllRead, isMarkingRead }: { notifications: any[]; isLoading: boolean; isError: boolean; onMarkRead: (notificationId: number) => void; onMarkAllRead: () => void; isMarkingRead: boolean }) {
+  const recentNotifications = notifications.slice(0, 3);
+  const unreadCount = notifications.filter(notification => !notification.readAt).length;
+  return <Card>
+    <CardHeader className="flex-row items-center justify-between space-y-0">
+      <div><CardTitle className="flex items-center gap-2"><Bell className="h-5 w-5 text-blue-700" /> Notificaciones {unreadCount > 0 && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">{unreadCount} nuevas</span>}</CardTitle><CardDescription>Actualizaciones sobre tus compras y entregas.</CardDescription></div>
+      <div className="flex items-center gap-3"><Link href="/notifications" className="hidden text-sm font-medium text-blue-700 hover:underline sm:block">Ver todas</Link>{unreadCount > 0 && <Button variant="ghost" size="sm" onClick={onMarkAllRead} disabled={isMarkingRead}><Check className="mr-1 h-4 w-4" />Leer todas</Button>}</div>
+    </CardHeader>
+    <CardContent>
+      {isLoading ? <div className="flex items-center gap-2 py-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Cargando notificaciones...</div> : isError ? <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">No se pudieron cargar tus notificaciones.</div> : recentNotifications.length === 0 ? <div className="py-6 text-center"><Bell className="mx-auto mb-2 h-8 w-8 text-slate-300" /><p className="text-sm text-slate-600">No tienes notificaciones todavía.</p></div> : <div className="divide-y">{recentNotifications.map(notification => <div key={notification.id} className={`flex items-start gap-3 py-4 first:pt-0 last:pb-0 ${notification.readAt ? "opacity-65" : ""}`}><div className={`mt-0.5 rounded-full p-2 ${notification.readAt ? "bg-slate-100 text-slate-500" : "bg-blue-100 text-blue-700"}`}><Bell className="h-4 w-4" /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium text-slate-900">{notification.title}</p>{!notification.readAt && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">Nueva</span>}</div><p className="mt-1 text-sm text-slate-600">{notification.message}</p><p className="mt-1 text-xs text-slate-400">{new Date(notification.createdAt).toLocaleString("es-PY")}</p></div>{!notification.readAt && <Button size="sm" variant="ghost" onClick={() => onMarkRead(notification.id)} disabled={isMarkingRead}>Leer</Button>}</div>)}</div>}
+      {!isLoading && !isError && recentNotifications.length > 0 && <Link href="/notifications" className="mt-4 flex items-center justify-center text-sm font-medium text-blue-700 hover:underline sm:hidden">Ver todas las notificaciones</Link>}
+    </CardContent>
+  </Card>;
 }

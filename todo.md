@@ -205,6 +205,8 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Añadir accesos rápidos al historial de compras, notificaciones, favoritos y catálogo.
 - [x] Integrar en `/profile` un resumen de las tres compras más recientes con estado, fecha, total y acceso al detalle.
 - [x] Mantener `/orders` como historial completo con cancelación de pedidos pendientes y navegación a `/orders/:id`.
+- [x] Integrar en `/profile` las tres notificaciones más recientes con contador de no leídas.
+- [x] Permitir marcar una notificación o todas como leídas desde el centro de cuenta.
 - [ ] Próxima fase: conectar reseñas y favoritos persistentes al centro de cuenta.
 - [ ] Próxima fase: añadir preferencias de notificaciones, seguridad y direcciones guardadas.
 
