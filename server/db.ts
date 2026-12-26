@@ -152,6 +152,58 @@ export async function getCategories() {
   return await db.select().from(categories).where(sql`${categories.sellerId} IS NULL`);
 }
 
+export async function getGlobalCategoriesForAdmin() {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select({
+    id: categories.id,
+    name: categories.name,
+    description: categories.description,
+    icon: categories.icon,
+    createdAt: categories.createdAt,
+    productCount: sql<number>`COUNT(${products.id})`,
+  }).from(categories)
+    .leftJoin(products, eq(products.categoryId, categories.id))
+    .where(sql`${categories.sellerId} IS NULL`)
+    .groupBy(categories.id, categories.name, categories.description, categories.icon, categories.createdAt)
+    .orderBy(categories.name);
+}
+
+export async function createGlobalCategory(data: Pick<InsertCategory, "name" | "description" | "icon">) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const name = data.name.trim();
+  const existing = await db.select({ id: categories.id }).from(categories)
+    .where(and(sql`${categories.sellerId} IS NULL`, sql`LOWER(${categories.name}) = LOWER(${name})`)).limit(1);
+  if (existing.length > 0) throw new Error("Ya existe una categoría global con ese nombre");
+  const result = await db.insert(categories).values({ sellerId: null, name, description: data.description?.trim() || null, icon: data.icon?.trim() || null });
+  return { id: result[0].insertId, name };
+}
+
+export async function updateGlobalCategory(categoryId: number, data: Pick<InsertCategory, "name" | "description" | "icon">) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const name = data.name.trim();
+  const [category] = await db.select({ id: categories.id }).from(categories)
+    .where(and(eq(categories.id, categoryId), sql`${categories.sellerId} IS NULL`)).limit(1);
+  if (!category) throw new Error("Categoría global no encontrada");
+  const duplicate = await db.select({ id: categories.id }).from(categories)
+    .where(and(sql`${categories.sellerId} IS NULL`, sql`${categories.id} <> ${categoryId}`, sql`LOWER(${categories.name}) = LOWER(${name})`)).limit(1);
+  if (duplicate.length > 0) throw new Error("Ya existe una categoría global con ese nombre");
+  await db.update(categories).set({ name, description: data.description?.trim() || null, icon: data.icon?.trim() || null }).where(eq(categories.id, categoryId));
+  return { success: true };
+}
+
+export async function deleteGlobalCategory(categoryId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [usage] = await db.select({ count: sql<number>`COUNT(*)` }).from(products).where(eq(products.categoryId, categoryId));
+  if (Number(usage?.count || 0) > 0) throw new Error("No puedes eliminar una categoría que tiene productos asociados");
+  const result = await db.delete(categories).where(and(eq(categories.id, categoryId), sql`${categories.sellerId} IS NULL`));
+  if (!result[0].affectedRows) throw new Error("Categoría global no encontrada");
+  return { success: true };
+}
+
 /** Una tienda solo puede usar las categorías generales o las suyas. */
 export async function assertCategoryAvailable(categoryId: number, sellerId: number) {
   const db = await getDb();
