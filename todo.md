@@ -226,7 +226,8 @@ Datos de EJEMPLO que hay que reemplazar por los reales:
 
 Otros pendientes conocidos:
 
-- [ ] Dejar de devolver al navegador la clave privada de la pasarela (`payments.getConfig`) y guardarla cifrada.
+- [x] Dejar de devolver al navegador la clave privada de la pasarela (`payments.getConfig`) y guardarla cifrada (AES-256-GCM).
+- [ ] Definir `PAYMENT_ENCRYPTION_KEY` (una frase larga y secreta) en las variables de entorno; si falta, se usa `JWT_SECRET`. Si esa clave cambia, hay que volver a cargar las claves de pasarela.
 - [ ] Paginar el catálogo y la lista de productos (hoy se cargan todos juntos).
 - [ ] Conectar el buscador del encabezado con el catálogo.
 - [ ] Ignorar `backups/` en `.gitignore` y no subir respaldos al repositorio.

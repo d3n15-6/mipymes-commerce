@@ -1,3 +1,5 @@
+import { encryptLegacyGatewayKeys } from "../db";
+import { rateLimit, securityHeaders } from "./rateLimit";
 import "dotenv/config";
 import express from "express";
 import { createServer } from "http";
@@ -31,9 +33,16 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 async function startServer() {
   const app = express();
   const server = createServer(app);
-  // Configure body parser with larger size limit for file uploads
-  app.use(express.json({ limit: "50mb" }));
-  app.use(express.urlencoded({ limit: "50mb", extended: true }));
+  app.disable("x-powered-by");
+  app.use(securityHeaders);
+  // Límites contra abusos: las estadísticas públicas y el resto de la API tienen su propio tope por IP.
+  app.use("/api", rateLimit([
+    { name: "analytics", match: req => req.path.includes("analytics.track"), limit: 120, windowMs: 60_000 },
+    { name: "api", match: () => true, limit: 900, windowMs: 60_000 },
+  ]));
+  // 5 MB bastan para las importaciones (CSV de productos o clientes); 50 MB permitían saturar el servidor.
+  app.use(express.json({ limit: "5mb" }));
+  app.use(express.urlencoded({ limit: "5mb", extended: true }));
   registerStorageProxy(app);
   registerOAuthRoutes(app);
   // tRPC API
@@ -60,6 +69,10 @@ async function startServer() {
 
   server.listen(port, () => {
     console.log(`Server running on http://localhost:${port}/`);
+    // Cifra las claves de pasarela que hubieran quedado en texto plano (no hace nada si ya están cifradas).
+    encryptLegacyGatewayKeys()
+      .then(count => { if (count > 0) console.log(`[Seguridad] ${count} clave(s) de pasarela cifradas`); })
+      .catch(error => console.error("[Seguridad] No se pudieron cifrar las claves de pasarela:", error));
   });
 }
 
