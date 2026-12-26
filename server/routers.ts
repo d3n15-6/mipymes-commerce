@@ -4,7 +4,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import { PAYMENT_METHODS } from "../shared/payments";
-import { assertCategoryAvailable, getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, removeDeliveryDriver, getDriverInvitations, acceptDriverInvitation, registerDriverCollection, getCheckoutPreview, checkoutCart, registerOrderPayment, getPublicProducts, getWishlistItems, addToWishlist, removeFromWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getBuyerOrderDetails, getBuyerReviews, getBuyerReviewCandidates, createBuyerProductReview, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts, getSellerInventory, adjustProductStock, getSellerInventoryReservations, getCategoriesForSeller, createSellerCategory, getSellerCustomers, createSellerCustomer, importSellerCustomers } from "./db";
+import { assertCategoryAvailable, getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, getPaymentConfigView, removeDeliveryDriver, getDriverInvitations, acceptDriverInvitation, registerDriverCollection, getCheckoutPreview, checkoutCart, registerOrderPayment, getPublicProducts, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getBuyerOrderDetails, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts, getSellerInventory, adjustProductStock, getSellerInventoryReservations, getCategoriesForSeller, createSellerCategory, getSellerCustomers, createSellerCustomer, importSellerCustomers, removeFromWishlist, getBuyerReviews, getBuyerReviewCandidates, createBuyerProductReview } from "./db";
 
 
 export const appRouter = router({
@@ -20,10 +20,10 @@ export const appRouter = router({
     }),
     registerBuyer: publicProcedure
       .input(z.object({
-        phone: z.string().optional(),
-        address: z.string().optional(),
-        city: z.string().optional(),
-        country: z.string().optional(),
+        phone: z.string().trim().max(30).optional(),
+        address: z.string().trim().max(500).optional(),
+        city: z.string().trim().max(100).optional(),
+        country: z.string().trim().max(100).optional(),
         gender: z.enum(["male", "female", "non_binary", "prefer_not_to_say"]).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
@@ -37,15 +37,15 @@ export const appRouter = router({
       }),
     registerSeller: publicProcedure
       .input(z.object({
-        businessName: z.string(),
-        businessDescription: z.string().optional(),
-        businessCategory: z.string().optional(),
-        phone: z.string().optional(),
-        email: z.string().optional(),
-        address: z.string().optional(),
-        city: z.string().optional(),
-        country: z.string().optional(),
-        website: z.string().optional(),
+        businessName: z.string().trim().max(200),
+        businessDescription: z.string().trim().max(2000).optional(),
+        businessCategory: z.string().trim().max(100).optional(),
+        phone: z.string().trim().max(30).optional(),
+        email: z.string().trim().max(320).optional(),
+        address: z.string().trim().max(500).optional(),
+        city: z.string().trim().max(100).optional(),
+        country: z.string().trim().max(100).optional(),
+        website: z.string().trim().max(300).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         if (!ctx.user) throw new Error("User not authenticated");
@@ -64,10 +64,10 @@ export const appRouter = router({
     }),
     updateBuyerProfile: protectedProcedure
       .input(z.object({
-        phone: z.string().optional(),
-        address: z.string().optional(),
-        city: z.string().optional(),
-        country: z.string().optional(),
+        phone: z.string().trim().max(30).optional(),
+        address: z.string().trim().max(500).optional(),
+        city: z.string().trim().max(100).optional(),
+        country: z.string().trim().max(100).optional(),
         gender: z.enum(["male", "female", "non_binary", "prefer_not_to_say"]).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
@@ -76,15 +76,15 @@ export const appRouter = router({
       }),
     updateSellerProfile: protectedProcedure
       .input(z.object({
-        businessName: z.string().optional(),
-        businessDescription: z.string().optional(),
-        businessCategory: z.string().optional(),
-        phone: z.string().optional(),
-        email: z.string().optional(),
-        address: z.string().optional(),
-        city: z.string().optional(),
-        country: z.string().optional(),
-        website: z.string().optional(),
+        businessName: z.string().trim().max(200).optional(),
+        businessDescription: z.string().trim().max(2000).optional(),
+        businessCategory: z.string().trim().max(100).optional(),
+        phone: z.string().trim().max(30).optional(),
+        email: z.string().trim().max(320).optional(),
+        address: z.string().trim().max(500).optional(),
+        city: z.string().trim().max(100).optional(),
+        country: z.string().trim().max(100).optional(),
+        website: z.string().trim().max(300).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         await updateSellerProfile(ctx.user.id, input);
@@ -207,7 +207,8 @@ export const appRouter = router({
     getById: publicProcedure
       .input(z.object({ id: z.number() }))
       .query(async ({ input }) => {
-        return await getProductById(input.id);
+        // Solo productos activos de tiendas no bloqueadas (igual que el detalle público).
+        return (await getPublicProducts(input.id))[0] ?? null;
       }),
     create: protectedProcedure
       .input(z.object({
@@ -386,15 +387,16 @@ export const appRouter = router({
       }),
   }),
   payments: router({
+    // La clave privada se guarda cifrada y nunca vuelve al navegador: solo se indica si existe.
     getConfig: protectedProcedure.query(async ({ ctx }) => {
       if (ctx.user.role !== 'seller') throw new Error("Only sellers can access payment config");
-      return await getPaymentConfig(ctx.user.id);
+      return await getPaymentConfigView(ctx.user.id);
     }),
     saveConfig: protectedProcedure
       .input(z.object({
-        gateway: z.string(),
-        publicKey: z.string(),
-        privateKey: z.string(),
+        gateway: z.string().trim().min(1).max(50),
+        publicKey: z.string().trim().min(1).max(2000),
+        privateKey: z.string().trim().max(2000).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         if (ctx.user.role !== 'seller') throw new Error("Only sellers can save payment config");
@@ -402,7 +404,8 @@ export const appRouter = router({
         if (existingConfig) {
           await updatePaymentConfig(ctx.user.id, input);
         } else {
-          await createPaymentConfig(ctx.user.id, input);
+          if (!input.privateKey) throw new Error("Ingresa la clave privada de la pasarela");
+          await createPaymentConfig(ctx.user.id, { ...input, privateKey: input.privateKey });
         }
         return { success: true };
       }),
@@ -410,7 +413,7 @@ export const appRouter = router({
   storeSettings: router({
     getForSeller: publicProcedure
       .input(z.object({ sellerId: z.number().int().positive() }))
-      .query(async ({ input }) => {
+      .query(async ({ ctx, input }) => {
         const settings = await getSellerStoreSettings(input.sellerId);
         if (!settings) return null;
         return {
@@ -421,7 +424,8 @@ export const appRouter = router({
           deliveryEnabled: settings.deliveryEnabled,
           businessHours: settings.businessHours,
           paymentMethods: settings.paymentMethods,
-          paymentAlias: settings.paymentAlias,
+          // El alias para transferencias solo lo ve quien inició sesión.
+          paymentAlias: ctx.user ? settings.paymentAlias : null,
         };
       }),
     get: protectedProcedure.query(async ({ ctx }) => {

@@ -2,6 +2,7 @@ import { eq, and, gte, inArray, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, sellerCustomers, InsertSellerCustomer, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, inventoryReservations, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions, deliveryDrivers, InsertDeliveryDriver, shippingCarriers, InsertShippingCarrier, deliveryAssignments } from "../drizzle/schema";
 import { ENV } from './_core/env';
+import { decryptSecret, encryptSecret, isEncryptedSecret } from "./_core/secrets";
 import { DEFAULT_PAYMENT_METHODS, PAYMENT_METHODS, parsePaymentMethods } from "../shared/payments";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -631,16 +632,47 @@ export async function getPaymentConfig(sellerId: number) {
   return result.length > 0 ? result[0] : null;
 }
 
+/** Lo único de la pasarela que puede salir al navegador: la clave privada nunca se devuelve. */
+export async function getPaymentConfigView(sellerId: number) {
+  const config = await getPaymentConfig(sellerId);
+  if (!config) return null;
+  return { gateway: config.gateway, publicKey: config.publicKey, hasPrivateKey: Boolean(config.privateKey), isActive: config.isActive, updatedAt: config.updatedAt };
+}
+
+/** Solo para uso interno del servidor (por ejemplo, al crear un cobro en la pasarela). */
+export async function getGatewayPrivateKey(sellerId: number) {
+  const config = await getPaymentConfig(sellerId);
+  return config?.privateKey ? decryptSecret(config.privateKey) : null;
+}
+
 export async function createPaymentConfig(sellerId: number, config: Omit<InsertPaymentGatewayConfig, 'sellerId'>) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  await db.insert(paymentGatewayConfigs).values({ ...config, sellerId } as InsertPaymentGatewayConfig);
+  await db.insert(paymentGatewayConfigs).values({ ...config, privateKey: encryptSecret(config.privateKey), sellerId } as InsertPaymentGatewayConfig);
 }
 
 export async function updatePaymentConfig(sellerId: number, config: Partial<Omit<InsertPaymentGatewayConfig, 'sellerId'>>) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  await db.update(paymentGatewayConfigs).set(config as any).where(eq(paymentGatewayConfigs.sellerId, sellerId));
+  const { privateKey, ...rest } = config;
+  // Una clave vacía significa "conservar la actual".
+  const values = privateKey ? { ...rest, privateKey: encryptSecret(privateKey) } : rest;
+  await db.update(paymentGatewayConfigs).set(values as any).where(eq(paymentGatewayConfigs.sellerId, sellerId));
+}
+
+/** Cifra las claves que quedaron guardadas en texto plano. Es seguro repetirla: solo toca las que aún no están cifradas. */
+export async function encryptLegacyGatewayKeys() {
+  const db = await getDb();
+  if (!db) return 0;
+  const rows = await db.select({ id: paymentGatewayConfigs.id, privateKey: paymentGatewayConfigs.privateKey }).from(paymentGatewayConfigs);
+  let changed = 0;
+  for (const row of rows) {
+    if (!row.privateKey || isEncryptedSecret(row.privateKey)) continue;
+    const result = await db.update(paymentGatewayConfigs).set({ privateKey: encryptSecret(row.privateKey) })
+      .where(and(eq(paymentGatewayConfigs.id, row.id), eq(paymentGatewayConfigs.privateKey, row.privateKey)));
+    changed += result[0].affectedRows;
+  }
+  return changed;
 }
 
 // Orders queries

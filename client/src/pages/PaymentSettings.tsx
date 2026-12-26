@@ -26,7 +26,7 @@ export default function PaymentSettings() {
   const saveConfigMutation = trpc.payments.saveConfig.useMutation();
 
   const handleSaveConfig = async () => {
-    if (!publicKey || !privateKey) {
+    if (!publicKey || (!privateKey && !paymentConfig?.hasPrivateKey)) {
       toast.error("Por favor completa todos los campos");
       return;
     }
@@ -36,7 +36,7 @@ export default function PaymentSettings() {
       await saveConfigMutation.mutateAsync({
         gateway,
         publicKey,
-        privateKey,
+        privateKey: privateKey || undefined,
       });
       toast.success("Configuración de pagos guardada exitosamente");
       setPublicKey("");
@@ -119,7 +119,7 @@ export default function PaymentSettings() {
                   <Label htmlFor="privateKey">Clave Privada (Private Key)</Label>
                   <Input
                     id="privateKey"
-                    placeholder="Ingresa tu clave privada de PagoPar"
+                    placeholder={paymentConfig?.hasPrivateKey ? "Clave privada guardada (déjala vacía para conservarla)" : "Ingresa tu clave privada de PagoPar"}
                     value={privateKey}
                     onChange={(e) => setPrivateKey(e.target.value)}
                     type="password"
@@ -143,7 +143,7 @@ export default function PaymentSettings() {
 
                 <Button
                   onClick={handleSaveConfig}
-                  disabled={isLoading || !publicKey || !privateKey}
+                  disabled={isLoading || !publicKey || (!privateKey && !paymentConfig?.hasPrivateKey)}
                   size="lg"
                   className="w-full"
                 >
