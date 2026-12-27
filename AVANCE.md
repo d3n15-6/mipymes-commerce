@@ -455,7 +455,18 @@ Esta fase queda registrada como planificación; todavía no está implementada. 
 - [ ] Integrar el cobro de campañas mediante la pasarela disponible, sin mezclarlo con el pago de pedidos.
 ## Fase futura: Centro de operaciones de tienda y empleados
 
-Planificación funcional registrada; esta fase todavía no está implementada.
+El alcance actual se limita a supermercados, quioscos, bijouterie y otras tiendas de productos. La operación gastronómica queda fuera de esta fase y se reserva para un futuro panel especializado, con flujo y estados propios.
+
+### Fase 1: vista operativa inicial para tiendas
+
+- [x] Crear la ruta protegida `/seller-operations` con una vista separada del panel comercial.
+- [x] Mostrar una cola inicial de pedidos agrupada por recepción, confirmados, preparación y despacho.
+- [x] Mostrar indicadores de pedidos activos, pagos pendientes, pedidos en preparación y confirmados.
+- [x] Permitir buscar pedidos por número, forma de pago o dirección.
+- [x] Mantener esta primera entrega en modo consulta, sin crear empleados ni alterar transiciones existentes.
+- [ ] Validar visualmente la cola con pedidos reales o de prueba antes de agregar acciones operativas.
+
+Las siguientes fases continuarán con pagos, tareas, empleados, permisos y auditoría.
 
 - [ ] Mantener el flujo actual: comprador realiza checkout, la tienda valida manualmente el pago y luego libera el pedido.
 - [ ] Crear un centro operativo para recepción, validación de pagos, preparación, empaquetado y despacho.

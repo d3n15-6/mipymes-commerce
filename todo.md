@@ -228,7 +228,18 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 
 ## Fase futura: Centro de operaciones de tienda y empleados
 
-Esta fase queda planificada, sin implementación todavía. El flujo de negocio conserva al marketplace fuera de la intermediación financiera: el comprador realiza el checkout, la tienda valida manualmente la transferencia o el pago acordado y recién después libera el pedido para preparación y despacho.
+El alcance actual se limita a supermercados, quioscos, bijouterie y otras tiendas de productos. La operación gastronómica queda excluida por ahora y podrá diseñarse más adelante en un panel especializado, sin mezclar sus estados ni tareas con este centro de operaciones.
+
+### Fase 1: vista operativa inicial para tiendas
+
+- [x] Crear la ruta protegida `/seller-operations` separada del panel comercial.
+- [x] Mostrar pedidos en una cola visual por recepción, confirmados, preparación y despacho.
+- [x] Mostrar indicadores de pedidos activos, pagos pendientes, preparación y despacho.
+- [x] Permitir buscar por número de pedido, método de pago o dirección.
+- [x] Mantener la primera entrega en modo consulta, reutilizando los pedidos y estados existentes sin cambiar la lógica actual.
+- [ ] Probar la cola con datos reales o pedidos de prueba antes de incorporar acciones operativas.
+
+El flujo de negocio conserva al marketplace fuera de la intermediación financiera: el comprador realiza el checkout, la tienda valida manualmente la transferencia o el pago acordado y recién después libera el pedido para preparación y despacho.
 
 - [ ] Crear un centro operativo separado del panel comercial del vendedor.
 - [ ] Permitir que una tienda pequeña opere todo el flujo desde el administrador, sin obligar a crear empleados.
