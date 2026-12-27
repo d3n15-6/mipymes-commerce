@@ -75,6 +75,14 @@
 - [x] Incorporar permisos administrativos por tienda con capacidades de ver y gestionar.
 - [x] Añadir migración no destructiva `0008_complete_arachne.sql`, pruebas administrativas y verificación del Preview.
 
+## Fase futura: Gestión de casos para superadministración
+
+- [ ] Definir el flujo de atención de reclamos y denuncias, con estados, prioridades, responsables y criterios de escalamiento.
+- [ ] Diseñar equipos/departamentos y permisos específicos por función antes de ampliar los roles administrativos actuales.
+- [ ] Diseñar las entidades para casos, asignaciones, notas/evidencias y su historial de auditoría, minimizando los datos sensibles almacenados.
+- [ ] Implementar una bandeja administrativa protegida para recibir, asignar, revisar y cerrar casos; las alertas de fraude o cumplimiento deben requerir revisión humana y no determinar culpabilidad automáticamente.
+- [ ] Revisar con asesoría legal y de cumplimiento el tratamiento, acceso y retención de información sobre denuncias sensibles antes de habilitar esos flujos.
+
 ## Próxima fase sugerida
 
 - [ ] Aplicar la misma matriz granular a cada procedimiento operativo de moderación y gestión de catálogo.
