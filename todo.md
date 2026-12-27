@@ -226,6 +226,28 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [ ] Próxima fase: reemplazar la pantalla pública `/reviews` basada en mock por datos persistentes.
 - [ ] Próxima fase: añadir preferencias de notificaciones, seguridad y direcciones guardadas.
 
+## Fase futura: Centro de operaciones de tienda y empleados
+
+Esta fase queda planificada, sin implementación todavía. El flujo de negocio conserva al marketplace fuera de la intermediación financiera: el comprador realiza el checkout, la tienda valida manualmente la transferencia o el pago acordado y recién después libera el pedido para preparación y despacho.
+
+- [ ] Crear un centro operativo separado del panel comercial del vendedor.
+- [ ] Permitir que una tienda pequeña opere todo el flujo desde el administrador, sin obligar a crear empleados.
+- [ ] Incorporar empleados permanentes con cuentas propias, invitación, activación, desactivación y permisos individuales.
+- [ ] Incorporar usuarios internos administrados por el vendedor para personal temporal, turnos o pruebas controladas.
+- [ ] Diferenciar en la interfaz y auditoría las cuentas personales de los usuarios internos compartidos o de puesto.
+- [ ] Crear capacidades granulares: supervisar, verificar pagos, preparar pedidos, empaquetar, controlar pedidos listos y despachar.
+- [ ] Permitir asignar uno o varios empleados a tareas de preparación cuando ingresen pedidos simultáneos.
+- [ ] Crear una cola operativa con responsables, prioridades, estados, fechas y tiempos por tarea.
+- [ ] Separar el estado de la orden, el estado del pago y el estado operativo de preparación/despacho.
+- [ ] Liberar la preparación únicamente después de que el administrador o el empleado autorizado confirme la transacción.
+- [ ] Crear bandeja de transferencias pendientes, confirmadas y rechazadas con referencia, nota y auditoría.
+- [ ] Permitir asignar pedidos preparados a repartidores o transportadoras sin confundir esa asignación con el picking interno.
+- [ ] Controlar la disponibilidad y carga activa de cada repartidor para evitar asignaciones simultáneas incompatibles.
+- [ ] Registrar quién tomó, preparó, verificó, empaquetó, despachó y reasignó cada pedido.
+- [ ] Mantener la opción de cuentas personales para empleados estables y usuarios administrados para personal temporal.
+- [ ] Definir el flujo de baja, expiración de invitaciones, revocación de permisos y cierre de sesiones de empleados.
+- [ ] Evaluar la creación de pedidos por un administrador en nombre de un comprador únicamente como función futura auditada; no forma parte del flujo actual.
+
 ## Antes del lanzamiento (pendiente)
 
 Datos de EJEMPLO que hay que reemplazar por los reales:
