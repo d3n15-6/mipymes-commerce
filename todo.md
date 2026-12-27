@@ -236,3 +236,18 @@ Otros pendientes conocidos:
 - [ ] Ignorar `backups/` en `.gitignore` y no subir respaldos al repositorio.
 - [ ] Dejar el repositorio de GitHub en privado.
 - [ ] Descartar la rama `vendedor`, ya absorbida por `categorias-clientes`.
+
+## Fase futura: Sistema de anuncios dentro del marketplace
+
+- [ ] Crear campañas de anuncios para productos y tiendas desde el dashboard del vendedor.
+- [ ] Configurar creatividad del anuncio: imagen, título, descripción y enlace.
+- [ ] Definir formatos y ubicaciones: inicio, catálogo, categoría, búsqueda, producto y tienda.
+- [ ] Configurar fechas, presupuesto máximo y estado de la campaña.
+- [ ] Implementar flujo `Borrador → Pendiente de revisión → Aprobado → Activo → Finalizado`.
+- [ ] Crear revisión administrativa con opciones de aprobar, rechazar, pausar y reactivar.
+- [ ] Identificar todos los anuncios como `Patrocinado` o `Publicidad`.
+- [ ] Pausar automáticamente por presupuesto agotado, vencimiento, falta de stock o bloqueo de la tienda.
+- [ ] Medir impresiones, clics, vistas, agregados al carrito, compras y conversión.
+- [ ] Mostrar reportes de gasto y rendimiento al vendedor y métricas globales al administrador.
+- [ ] Comenzar con presupuesto fijo por período y dejar CPC, CPM y subastas para una evaluación posterior.
+- [ ] Diseñar tablas, permisos, atribución de ventas y conexión con pagos antes de programar la funcionalidad.
