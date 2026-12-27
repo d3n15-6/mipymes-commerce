@@ -453,3 +453,32 @@ Esta fase queda registrada como planificación; todavía no está implementada. 
 - [ ] Definir inicialmente un modelo sencillo de presupuesto fijo por período antes de evaluar CPC, CPM o subastas.
 - [ ] Diseñar las tablas, permisos, métricas, reglas de atribución y validaciones necesarias antes de implementarlo.
 - [ ] Integrar el cobro de campañas mediante la pasarela disponible, sin mezclarlo con el pago de pedidos.
+## Fase futura: Centro de operaciones de tienda y empleados
+
+El alcance actual se limita a supermercados, quioscos, bijouterie y otras tiendas de productos. La operación gastronómica queda fuera de esta fase y se reserva para un futuro panel especializado, con flujo y estados propios.
+
+### Fase 1: vista operativa inicial para tiendas
+
+- [x] Crear la ruta protegida `/seller-operations` con una vista separada del panel comercial.
+- [x] Mostrar una cola inicial de pedidos agrupada por recepción, confirmados, preparación y despacho.
+- [x] Mostrar indicadores de pedidos activos, pagos pendientes, pedidos en preparación y confirmados.
+- [x] Permitir buscar pedidos por número, forma de pago o dirección.
+- [x] Mantener esta primera entrega en modo consulta, sin crear empleados ni alterar transiciones existentes.
+- [ ] Validar visualmente la cola con pedidos reales o de prueba antes de agregar acciones operativas.
+
+Las siguientes fases continuarán con pagos, tareas, empleados, permisos y auditoría.
+
+- [ ] Mantener el flujo actual: comprador realiza checkout, la tienda valida manualmente el pago y luego libera el pedido.
+- [ ] Crear un centro operativo para recepción, validación de pagos, preparación, empaquetado y despacho.
+- [ ] Permitir que el administrador opere solo todos los pedidos en tiendas pequeñas.
+- [ ] Agregar cuentas propias por invitación para empleados permanentes con permisos individuales y auditoría por persona.
+- [ ] Agregar usuarios internos administrados por el vendedor para personal temporal, turnos y pruebas.
+- [ ] Definir permisos separados para supervisor, verificador de pagos, preparador, empaquetador y encargado de despacho.
+- [ ] Crear una cola de pedidos y tareas para distribuir trabajo entre varios empleados simultáneamente.
+- [ ] Registrar responsable, fecha, hora, notas y cambios de cada tarea operativa.
+- [ ] Separar estado de pedido, estado de pago y estado de preparación/despacho.
+- [ ] Impedir que un pedido pase a preparación hasta que un usuario autorizado confirme la transferencia o el pago acordado.
+- [ ] Mantener el delivery como etapa posterior, con asignación independiente a repartidor o transportadora.
+- [ ] Controlar disponibilidad y carga activa de repartidores para evitar asignaciones incompatibles.
+- [ ] Permitir revocar invitaciones, desactivar usuarios, expirar accesos y conservar la auditoría.
+- [ ] Mantener fuera de alcance la creación de pedidos por administradores hasta definir un flujo auditado en nombre del comprador.
