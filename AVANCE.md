@@ -423,3 +423,22 @@ La decisión es utilizarlo como referencia funcional y trasladar su lógica a Re
 - [x] Mostrar resumen de creados, actualizados y errores con número de fila.
 - [x] Invalidar el catálogo del vendedor después de una importación exitosa.
 - [x] Validar con typecheck, pruebas y build antes de sincronizar `main`.
+
+## Fase futura: Centro de operaciones de tienda y empleados
+
+Planificación funcional registrada; esta fase todavía no está implementada.
+
+- [ ] Mantener el flujo actual: comprador realiza checkout, la tienda valida manualmente el pago y luego libera el pedido.
+- [ ] Crear un centro operativo para recepción, validación de pagos, preparación, empaquetado y despacho.
+- [ ] Permitir que el administrador opere solo todos los pedidos en tiendas pequeñas.
+- [ ] Agregar cuentas propias por invitación para empleados permanentes con permisos individuales y auditoría por persona.
+- [ ] Agregar usuarios internos administrados por el vendedor para personal temporal, turnos y pruebas.
+- [ ] Definir permisos separados para supervisor, verificador de pagos, preparador, empaquetador y encargado de despacho.
+- [ ] Crear una cola de pedidos y tareas para distribuir trabajo entre varios empleados simultáneamente.
+- [ ] Registrar responsable, fecha, hora, notas y cambios de cada tarea operativa.
+- [ ] Separar estado de pedido, estado de pago y estado de preparación/despacho.
+- [ ] Impedir que un pedido pase a preparación hasta que un usuario autorizado confirme la transferencia o el pago acordado.
+- [ ] Mantener el delivery como etapa posterior, con asignación independiente a repartidor o transportadora.
+- [ ] Controlar disponibilidad y carga activa de repartidores para evitar asignaciones incompatibles.
+- [ ] Permitir revocar invitaciones, desactivar usuarios, expirar accesos y conservar la auditoría.
+- [ ] Mantener fuera de alcance la creación de pedidos por administradores hasta definir un flujo auditado en nombre del comprador.
