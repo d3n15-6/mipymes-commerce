@@ -1,4 +1,4 @@
-import { eq, and, gte, inArray, or, sql } from "drizzle-orm";
+import { eq, and, gte, inArray, or, sql, getTableColumns } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, sellerCustomers, InsertSellerCustomer, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, inventoryReservations, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions, deliveryDrivers, InsertDeliveryDriver, shippingCarriers, InsertShippingCarrier, deliveryAssignments } from "../drizzle/schema";
 import { ENV } from './_core/env';
@@ -327,10 +327,20 @@ export async function getAllProductsBySeller(sellerId: number) {
   return await db.select().from(products).where(eq(products.sellerId, sellerId));
 }
 
+/** Productos activos de una tienda con el nombre de su categoría, para mostrar filtros legibles. */
+async function getStoreProductsWithCategory(sellerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select({ ...getTableColumns(products), categoryName: categories.name })
+    .from(products)
+    .leftJoin(categories, eq(categories.id, products.categoryId))
+    .where(and(eq(products.sellerId, sellerId), eq(products.isActive, 1)));
+}
+
 export async function getPublicSellerStore(sellerId: number) {
   const [profile, sellerProducts] = await Promise.all([
     getSellerProfile(sellerId),
-    getProductsBySeller(sellerId),
+    getStoreProductsWithCategory(sellerId),
   ]);
 
   if (!profile || profile.isBlocked === 1) return undefined;

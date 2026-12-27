@@ -139,7 +139,7 @@ export default function OrderHistory() {
                       <div>
                         <p className="text-sm text-slate-600">Descuento</p>
                         <p className="text-lg font-semibold text-green-600">
-                          -₲{(order.discount / 1000).toFixed(0)}k
+                          -{money(order.discount)}
                         </p>
                       </div>
                     )}
