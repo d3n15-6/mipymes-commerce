@@ -1,5 +1,6 @@
 import { Link } from "wouter";
 import { Mail, Phone, MapPin } from "lucide-react";
+import { BUSINESS } from "@shared/business";
 
 export default function Footer() {
   return (
@@ -70,15 +71,15 @@ export default function Footer() {
             <ul className="space-y-3 text-sm text-slate-300">
               <li className="flex items-center gap-2">
                 <Phone className="h-4 w-4" />
-                <span>+595 21 123 456</span>
+                <span>{BUSINESS.phone}</span>
               </li>
               <li className="flex items-center gap-2">
                 <Mail className="h-4 w-4" />
-                <span>info@mipymesmarket.com</span>
+                <span>{BUSINESS.email}</span>
               </li>
               <li className="flex items-start gap-2">
                 <MapPin className="h-4 w-4 mt-1 flex-shrink-0" />
-                <span>Asunción, Paraguay</span>
+                <span>{BUSINESS.city}</span>
               </li>
             </ul>
           </div>

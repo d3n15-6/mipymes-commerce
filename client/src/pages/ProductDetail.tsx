@@ -17,14 +17,13 @@ export default function ProductDetail() {
   const utils = trpc.useUtils();
   const [, navigate] = useLocation();
   const [quantity, setQuantity] = useState(1);
-  const { data: categories } = trpc.products.getCategories.useQuery();
   const { data: product, isLoading } = trpc.products.detail.useQuery({ id }, { enabled: valid });
   const addItem = trpc.cart.addItem.useMutation({
     onSuccess: async () => { await utils.cart.getItems.invalidate(); toast.success("Producto agregado al carrito"); },
     onError: error => toast.error(error.message),
   });
   const stock = product?.stock ?? 0;
-  const categoryName = categories?.find(category => category.id === product?.categoryId)?.name;
+  const categoryName = product?.categoryName;
   const buyNow = async () => {
     if (!product) return;
     try {

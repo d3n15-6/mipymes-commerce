@@ -3,7 +3,9 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getCategoriesForSeller, createSellerCategory, getSellerCustomers, createSellerCustomer, importSellerCustomers, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, getPublicProducts, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts } from "./db";
+import { PAYMENT_METHODS } from "../shared/payments";
+import { assertCategoryAvailable, getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, getPaymentConfigView, removeDeliveryDriver, getDriverInvitations, acceptDriverInvitation, registerDriverCollection, getCheckoutPreview, checkoutCart, registerOrderPayment, getPublicProducts, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getBuyerOrderDetails, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, getGlobalCategoriesForAdmin, createGlobalCategory, updateGlobalCategory, deleteGlobalCategory, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts, getSellerInventory, adjustProductStock, getSellerInventoryReservations, getCategoriesForSeller, createSellerCategory, updateSellerCategory, getSellerCustomers, createSellerCustomer, importSellerCustomers, removeFromWishlist, getBuyerReviews, getBuyerReviewCandidates, createBuyerProductReview } from "./db";
+
 
 export const appRouter = router({
   system: systemRouter,
@@ -18,10 +20,10 @@ export const appRouter = router({
     }),
     registerBuyer: publicProcedure
       .input(z.object({
-        phone: z.string().optional(),
-        address: z.string().optional(),
-        city: z.string().optional(),
-        country: z.string().optional(),
+        phone: z.string().trim().max(30).optional(),
+        address: z.string().trim().max(500).optional(),
+        city: z.string().trim().max(100).optional(),
+        country: z.string().trim().max(100).optional(),
         gender: z.enum(["male", "female", "non_binary", "prefer_not_to_say"]).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
@@ -35,15 +37,15 @@ export const appRouter = router({
       }),
     registerSeller: publicProcedure
       .input(z.object({
-        businessName: z.string(),
-        businessDescription: z.string().optional(),
-        businessCategory: z.string().optional(),
-        phone: z.string().optional(),
-        email: z.string().optional(),
-        address: z.string().optional(),
-        city: z.string().optional(),
-        country: z.string().optional(),
-        website: z.string().optional(),
+        businessName: z.string().trim().max(200),
+        businessDescription: z.string().trim().max(2000).optional(),
+        businessCategory: z.string().trim().max(100).optional(),
+        phone: z.string().trim().max(30).optional(),
+        email: z.string().trim().max(320).optional(),
+        address: z.string().trim().max(500).optional(),
+        city: z.string().trim().max(100).optional(),
+        country: z.string().trim().max(100).optional(),
+        website: z.string().trim().max(300).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         if (!ctx.user) throw new Error("User not authenticated");
@@ -62,10 +64,10 @@ export const appRouter = router({
     }),
     updateBuyerProfile: protectedProcedure
       .input(z.object({
-        phone: z.string().optional(),
-        address: z.string().optional(),
-        city: z.string().optional(),
-        country: z.string().optional(),
+        phone: z.string().trim().max(30).optional(),
+        address: z.string().trim().max(500).optional(),
+        city: z.string().trim().max(100).optional(),
+        country: z.string().trim().max(100).optional(),
         gender: z.enum(["male", "female", "non_binary", "prefer_not_to_say"]).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
@@ -74,15 +76,15 @@ export const appRouter = router({
       }),
     updateSellerProfile: protectedProcedure
       .input(z.object({
-        businessName: z.string().optional(),
-        businessDescription: z.string().optional(),
-        businessCategory: z.string().optional(),
-        phone: z.string().optional(),
-        email: z.string().optional(),
-        address: z.string().optional(),
-        city: z.string().optional(),
-        country: z.string().optional(),
-        website: z.string().optional(),
+        businessName: z.string().trim().max(200).optional(),
+        businessDescription: z.string().trim().max(2000).optional(),
+        businessCategory: z.string().trim().max(100).optional(),
+        phone: z.string().trim().max(30).optional(),
+        email: z.string().trim().max(320).optional(),
+        address: z.string().trim().max(500).optional(),
+        city: z.string().trim().max(100).optional(),
+        country: z.string().trim().max(100).optional(),
+        website: z.string().trim().max(300).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         await updateSellerProfile(ctx.user.id, input);
@@ -103,6 +105,13 @@ export const appRouter = router({
       return { success: true };
     }),
   }),
+  reviews: router({
+    mine: protectedProcedure.query(async ({ ctx }) => getBuyerReviews(ctx.user.id)),
+    candidates: protectedProcedure.query(async ({ ctx }) => getBuyerReviewCandidates(ctx.user.id)),
+    create: protectedProcedure
+      .input(z.object({ productId: z.number().int().positive(), rating: z.number().int().min(1).max(5), comment: z.string().trim().min(3).max(1000) }))
+      .mutation(async ({ ctx, input }) => createBuyerProductReview({ ...input, buyerId: ctx.user.id })),
+  }),
   admin: router({
     dashboard: adminProcedure.input(z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30) }).optional()).query(async ({ input }) => input?.days === 30 ? getAdminDashboard() : getAdminDashboardForPeriod(input?.days ?? 30)),
     moderation: adminProcedure.query(async () => getAdminModerationList()),
@@ -111,6 +120,16 @@ export const appRouter = router({
     permissions: adminWithLevel(["superadmin", "moderator", "analyst"])
       .input(z.object({ adminId: z.number().int().positive().optional() }).optional())
       .query(async ({ ctx, input }) => getAdminPermissionMatrix(input?.adminId ?? ctx.user.id, ctx.user.adminLevel as "superadmin" | "moderator" | "analyst")),
+    categories: adminWithLevel(["superadmin"]).query(async () => getGlobalCategoriesForAdmin()),
+    createCategory: adminWithLevel(["superadmin"])
+      .input(z.object({ name: z.string().trim().min(2).max(100), description: z.string().trim().max(500).optional(), icon: z.string().trim().max(50).optional() }))
+      .mutation(async ({ input }) => createGlobalCategory(input)),
+    updateCategory: adminWithLevel(["superadmin"])
+      .input(z.object({ id: z.number().int().positive(), name: z.string().trim().min(2).max(100), description: z.string().trim().max(500).optional(), icon: z.string().trim().max(50).optional() }))
+      .mutation(async ({ input }) => updateGlobalCategory(input.id, input)),
+    deleteCategory: adminWithLevel(["superadmin"])
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ input }) => deleteGlobalCategory(input.id)),
     setUserBlocked: adminWithLevel(["superadmin", "moderator"])
       .input(z.object({ userId: z.number().int().positive(), isBlocked: z.boolean(), reason: z.string().max(500).optional() }))
       .mutation(async ({ ctx, input }) => {
@@ -177,6 +196,13 @@ export const appRouter = router({
         if (ctx.user.role !== "seller") throw new Error("Only sellers can create categories");
         return await createSellerCategory(ctx.user.id, input);
       }),
+    updateCategory: protectedProcedure
+      .input(z.object({ id: z.number().int().positive(), name: z.string().trim().min(2).max(100), description: z.string().trim().max(500).optional(), icon: z.string().trim().max(50).optional() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "seller") throw new Error("Only sellers can edit categories");
+        const { id, ...data } = input;
+        return await updateSellerCategory(ctx.user.id, id, data);
+      }),
     list: publicProcedure.query(async () => getPublicProducts()),
     detail: publicProcedure
       .input(z.object({ id: z.number().int().positive() }))
@@ -198,7 +224,8 @@ export const appRouter = router({
     getById: publicProcedure
       .input(z.object({ id: z.number() }))
       .query(async ({ input }) => {
-        return await getProductById(input.id);
+        // Solo productos activos de tiendas no bloqueadas (igual que el detalle público).
+        return (await getPublicProducts(input.id))[0] ?? null;
       }),
     create: protectedProcedure
       .input(z.object({
@@ -216,6 +243,7 @@ export const appRouter = router({
         const sellerProfile = await getSellerProfile(ctx.user.id);
         if (!sellerProfile) throw new Error("Seller profile not found");
         if (sellerProfile.isBlocked === 1) throw new Error("Store is blocked");
+        await assertCategoryAvailable(input.categoryId, ctx.user.id);
         await createProduct({
           ...input,
           sellerId: ctx.user.id,
@@ -240,6 +268,7 @@ export const appRouter = router({
         sku: z.string().trim().max(100).optional().or(z.literal("")),
         description: z.string().optional(),
         price: z.number().optional(),
+        categoryId: z.number().int().positive().optional(),
         imageUrl: z.string().url().max(2000).optional().or(z.literal("")),
         stock: z.number().int().nonnegative().optional(),
         isActive: z.boolean().optional(),
@@ -250,6 +279,7 @@ export const appRouter = router({
         if (product.sellerId !== ctx.user.id) throw new Error("Unauthorized");
         const sellerProfile = await getSellerProfile(ctx.user.id);
         if (sellerProfile?.isBlocked === 1) throw new Error("Store is blocked");
+        if (input.categoryId !== undefined) await assertCategoryAvailable(input.categoryId, ctx.user.id);
         const { id, ...changes } = input;
         await updateProduct(id, {
           ...changes,
@@ -263,6 +293,22 @@ export const appRouter = router({
         if (ctx.user.role !== "seller") throw new Error("Only sellers can delete products");
         await softDeleteProduct(input.id, ctx.user.id);
         return { success: true, deletedFromCatalog: true };
+      }),
+  }),
+  inventory: router({
+    overview: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== "seller") throw new Error("Only sellers can manage inventory");
+      return getSellerInventory(ctx.user.id);
+    }),
+    reservations: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== "seller") throw new Error("Only sellers can manage inventory");
+      return getSellerInventoryReservations(ctx.user.id);
+    }),
+    adjust: protectedProcedure
+      .input(z.object({ productId: z.number().int().positive(), quantity: z.number().int().refine(value => value !== 0), reason: z.string().trim().min(3).max(255), operationKey: z.string().trim().min(8).max(160) }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "seller") throw new Error("Only sellers can manage inventory");
+        return adjustProductStock({ ...input, sellerId: ctx.user.id });
       }),
   }),
   customers: router({
@@ -315,24 +361,27 @@ export const appRouter = router({
   }),
   cart: router({
     getItems: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== "buyer") return [];
       return await getCartItems(ctx.user.id);
     }),
     addItem: protectedProcedure
       .input(z.object({ productId: z.number().int().positive(), quantity: z.number().int().positive().default(1) }))
       .mutation(async ({ ctx, input }) => {
-        if (ctx.user.role === "admin") throw new Error("La cuenta administradora no puede comprar.");
+        if (ctx.user.role !== "buyer") throw new Error("Solo las cuentas compradoras pueden usar el carrito.");
         await addToCart(ctx.user.id, input.productId, input.quantity);
         return { success: true };
       }),
     removeItem: protectedProcedure
       .input(z.object({ cartItemId: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "buyer") throw new Error("Solo las cuentas compradoras pueden usar el carrito.");
         await removeFromCart(input.cartItemId, ctx.user.id);
         return { success: true };
       }),
     updateItem: protectedProcedure
       .input(z.object({ cartItemId: z.number().int().positive(), quantity: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "buyer") throw new Error("Solo las cuentas compradoras pueden usar el carrito.");
         await updateCartItem(input.cartItemId, input.quantity, ctx.user.id);
         return { success: true };
       }),
@@ -342,22 +391,29 @@ export const appRouter = router({
       return await getWishlistItems(ctx.user.id);
     }),
     addItem: protectedProcedure
-      .input(z.object({ productId: z.number() }))
+      .input(z.object({ productId: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
         await addToWishlist(ctx.user.id, input.productId);
         return { success: true };
       }),
+    removeItem: protectedProcedure
+      .input(z.object({ productId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        await removeFromWishlist(ctx.user.id, input.productId);
+        return { success: true };
+      }),
   }),
   payments: router({
+    // La clave privada se guarda cifrada y nunca vuelve al navegador: solo se indica si existe.
     getConfig: protectedProcedure.query(async ({ ctx }) => {
       if (ctx.user.role !== 'seller') throw new Error("Only sellers can access payment config");
-      return await getPaymentConfig(ctx.user.id);
+      return await getPaymentConfigView(ctx.user.id);
     }),
     saveConfig: protectedProcedure
       .input(z.object({
-        gateway: z.string(),
-        publicKey: z.string(),
-        privateKey: z.string(),
+        gateway: z.string().trim().min(1).max(50),
+        publicKey: z.string().trim().min(1).max(2000),
+        privateKey: z.string().trim().max(2000).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         if (ctx.user.role !== 'seller') throw new Error("Only sellers can save payment config");
@@ -365,7 +421,8 @@ export const appRouter = router({
         if (existingConfig) {
           await updatePaymentConfig(ctx.user.id, input);
         } else {
-          await createPaymentConfig(ctx.user.id, input);
+          if (!input.privateKey) throw new Error("Ingresa la clave privada de la pasarela");
+          await createPaymentConfig(ctx.user.id, { ...input, privateKey: input.privateKey });
         }
         return { success: true };
       }),
@@ -373,7 +430,7 @@ export const appRouter = router({
   storeSettings: router({
     getForSeller: publicProcedure
       .input(z.object({ sellerId: z.number().int().positive() }))
-      .query(async ({ input }) => {
+      .query(async ({ ctx, input }) => {
         const settings = await getSellerStoreSettings(input.sellerId);
         if (!settings) return null;
         return {
@@ -384,7 +441,8 @@ export const appRouter = router({
           deliveryEnabled: settings.deliveryEnabled,
           businessHours: settings.businessHours,
           paymentMethods: settings.paymentMethods,
-          paymentAlias: settings.paymentAlias,
+          // El alias para transferencias solo lo ve quien inició sesión.
+          paymentAlias: ctx.user ? settings.paymentAlias : null,
         };
       }),
     get: protectedProcedure.query(async ({ ctx }) => {
@@ -414,10 +472,30 @@ export const appRouter = router({
       return getDeliveryDriversBySeller(ctx.user.id);
     }),
     registerDriver: protectedProcedure
-      .input(z.object({ name: z.string().trim().min(2).max(160), phone: z.string().trim().min(7).max(30), vehicleType: z.string().trim().min(2).max(40), vehiclePlate: z.string().trim().max(30).optional(), coverageDepartments: z.string().trim().max(500).optional() }))
+      .input(z.object({ email: z.string().trim().toLowerCase().email().max(320).optional(), name: z.string().trim().min(2).max(160), phone: z.string().trim().min(7).max(30), vehicleType: z.string().trim().min(2).max(40), vehiclePlate: z.string().trim().max(30).optional(), coverageDepartments: z.string().trim().max(500).optional() }))
       .mutation(async ({ ctx, input }) => {
         if (ctx.user.role !== "seller") throw new Error("Only sellers can manage delivery");
         return { driverId: await createDeliveryDriver(ctx.user.id, { ...input, isAvailable: 1, isActive: 1 }) };
+      }),
+    removeDriver: protectedProcedure
+      .input(z.object({ driverId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "seller") throw new Error("Only sellers can manage delivery");
+        return removeDeliveryDriver(ctx.user.id, input.driverId);
+      }),
+    myInvitations: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role === "admin" || ctx.user.role === "seller") return [];
+      return getDriverInvitations(ctx.user.email);
+    }),
+    acceptInvitation: protectedProcedure
+      .input(z.object({ driverId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => acceptDriverInvitation({ driverId: input.driverId, user: { id: ctx.user.id, email: ctx.user.email ?? null, role: ctx.user.role } })),
+    collectPayment: protectedProcedure
+      .input(z.object({ assignmentId: z.number().int().positive(), method: z.enum(PAYMENT_METHODS), reference: z.string().trim().max(120).optional() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "driver") throw new Error("Only delivery drivers can collect payments");
+        const result = await registerDriverCollection({ userId: ctx.user.id, ...input });
+        return { success: true, changed: result.changed };
       }),
     carriers: protectedProcedure.query(() => getShippingCarriers()),
     registerCarrier: adminProcedure
@@ -450,6 +528,10 @@ export const appRouter = router({
     getByBuyer: protectedProcedure.query(async ({ ctx }) => {
       return await getOrdersByBuyer(ctx.user.id);
     }),
+    checkoutPreview: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== "buyer") return [];
+      return await getCheckoutPreview(ctx.user.id);
+    }),
     getBySeller: protectedProcedure.query(async ({ ctx }) => {
       if (ctx.user.role !== 'seller') throw new Error("Only sellers can view their orders");
       return await getOrdersBySeller(ctx.user.id);
@@ -467,8 +549,9 @@ export const appRouter = router({
     getDetails: protectedProcedure
       .input(z.object({ orderId: z.number().int().positive() }))
       .query(async ({ ctx, input }) => {
-        if (ctx.user.role !== "seller") throw new Error("Only sellers can view order details");
-        const details = await getSellerOrderDetails(input.orderId, ctx.user.id);
+        const details = ctx.user.role === "seller"
+          ? await getSellerOrderDetails(input.orderId, ctx.user.id)
+          : await getBuyerOrderDetails(input.orderId, ctx.user.id);
         if (!details) throw new Error("Order not found");
         return details;
       }),
@@ -508,6 +591,38 @@ export const appRouter = router({
           items: input.items,
         });
         return { success: true, created: result.created, orderId: result.order.id, totalAmount: result.order.totalAmount };
+      }),
+    checkout: protectedProcedure
+      .input(z.object({
+        attemptKey: z.string().trim().min(16).max(80),
+        deliveryAddress: z.string().trim().min(5).max(500),
+        phone: z.string().trim().min(7).max(30),
+        paymentMethod: z.enum(PAYMENT_METHODS),
+        notes: z.string().trim().max(500).optional(),
+        cashTendered: z.array(z.object({ sellerId: z.number().int().positive(), amount: z.number().int().positive() })).max(50).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "buyer") throw new Error("Necesitas una cuenta de comprador para hacer pedidos");
+        return checkoutCart({
+          buyerId: ctx.user.id,
+          attemptKey: input.attemptKey,
+          deliveryAddress: input.deliveryAddress,
+          phone: input.phone,
+          paymentMethod: input.paymentMethod,
+          notes: input.notes,
+          cashTendered: Object.fromEntries((input.cashTendered ?? []).map(entry => [entry.sellerId, entry.amount])),
+        });
+      }),
+    registerPayment: protectedProcedure
+      .input(z.object({
+        orderId: z.number().int().positive(),
+        method: z.enum(PAYMENT_METHODS),
+        reference: z.string().trim().max(120).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "seller" && ctx.user.role !== "admin") throw new Error("Unauthorized");
+        const result = await registerOrderPayment({ orderId: input.orderId, actorId: ctx.user.id, actorRole: ctx.user.role, method: input.method, reference: input.reference });
+        return { success: true, changed: result.changed };
       }),
     updateStatus: protectedProcedure
       .input(z.object({

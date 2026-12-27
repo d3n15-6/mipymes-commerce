@@ -423,3 +423,33 @@ La decisión es utilizarlo como referencia funcional y trasladar su lógica a Re
 - [x] Mostrar resumen de creados, actualizados y errores con número de fila.
 - [x] Invalidar el catálogo del vendedor después de una importación exitosa.
 - [x] Validar con typecheck, pruebas y build antes de sincronizar `main`.
+
+## Fase 26: Categorías del marketplace y categorías propias de la tienda
+
+- [x] Verificar en la base real de Bodega Oneline que existen las cinco categorías del marketplace y las categorías propias `Bebidas` y `Panificados`.
+- [x] Confirmar que los valores mostrados como `Categorías 3` y `Categorías 30002` eran una representación incorrecta de IDs en la interfaz, no nombres almacenados incorrectamente.
+- [x] Mantener el selector y filtro de productos conectado a la consulta combinada de categorías globales y categorías propias del vendedor.
+- [x] Agregar la mutación tRPC protegida `products.updateCategory` para editar exclusivamente categorías propias de la tienda autenticada.
+- [x] Agregar el icono de edición junto al nombre de cada categoría propia, con edición inline de nombre y descripción.
+- [x] Impedir la edición de categorías globales, categorías de otras tiendas y nombres duplicados dentro de la misma tienda.
+- [x] Invalidar la consulta de categorías después de crear o editar para reflejar los cambios inmediatamente.
+- [x] Validar con `pnpm check` y `pnpm build`; no se agregaron migraciones ni cambios de esquema.
+
+## Fase futura: Sistema de anuncios y promociones del marketplace
+
+Esta fase queda registrada como planificación; todavía no está implementada. El sistema deberá diferenciar claramente la publicidad patrocinada del contenido orgánico y requerirá revisión administrativa antes de publicar campañas.
+
+- [ ] Crear campañas desde el dashboard del vendedor para promocionar productos o tiendas.
+- [ ] Permitir definir imagen, título, texto y enlace de destino del anuncio.
+- [ ] Permitir seleccionar formatos y ubicaciones: producto destacado, tienda destacada, banner principal, categoría y resultados de búsqueda.
+- [ ] Configurar fecha de inicio, fecha de finalización y presupuesto máximo por campaña.
+- [ ] Crear estados de campaña: `draft`, `pending_review`, `approved`, `active`, `finished`, `rejected` y `paused`.
+- [ ] Crear panel administrativo para revisar, aprobar, rechazar, pausar y reactivar anuncios.
+- [ ] Mostrar una etiqueta visible `Patrocinado` o `Publicidad` en cada anuncio.
+- [ ] Detener automáticamente una campaña cuando termine, consuma su presupuesto, el producto quede sin stock o la tienda sea bloqueada.
+- [ ] Registrar impresiones, clics, productos vistos, agregados al carrito, compras y tasa de conversión.
+- [ ] Mostrar al vendedor presupuesto utilizado, gasto, resultados y rendimiento de cada campaña.
+- [ ] Mostrar al administrador métricas globales, anuncios activos, campañas rechazadas y ventas atribuidas.
+- [ ] Definir inicialmente un modelo sencillo de presupuesto fijo por período antes de evaluar CPC, CPM o subastas.
+- [ ] Diseñar las tablas, permisos, métricas, reglas de atribución y validaciones necesarias antes de implementarlo.
+- [ ] Integrar el cobro de campañas mediante la pasarela disponible, sin mezclarlo con el pago de pedidos.

@@ -1,7 +1,9 @@
-import { eq, and, gte, inArray, or, sql } from "drizzle-orm";
+import { eq, and, gte, inArray, or, sql, getTableColumns } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, sellerCustomers, InsertSellerCustomer, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions, deliveryDrivers, InsertDeliveryDriver, shippingCarriers, InsertShippingCarrier, deliveryAssignments } from "../drizzle/schema";
+import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, sellerCustomers, InsertSellerCustomer, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, inventoryReservations, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions, deliveryDrivers, InsertDeliveryDriver, shippingCarriers, InsertShippingCarrier, deliveryAssignments } from "../drizzle/schema";
 import { ENV } from './_core/env';
+import { decryptSecret, encryptSecret, isEncryptedSecret } from "./_core/secrets";
+import { DEFAULT_PAYMENT_METHODS, PAYMENT_METHODS, parsePaymentMethods } from "../shared/payments";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -99,7 +101,7 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-export async function setUserRole(userId: number, role: "user" | "buyer" | "seller") {
+export async function setUserRole(userId: number, role: "user" | "buyer" | "seller" | "driver") {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   await db.update(users).set({ role }).where(eq(users.id, userId));
@@ -147,7 +149,67 @@ export async function updateSellerProfile(userId: number, data: Partial<Omit<Ins
 export async function getCategories() {
   const db = await getDb();
   if (!db) return [];
-  return await db.select().from(categories);
+  return await db.select().from(categories).where(sql`${categories.sellerId} IS NULL`);
+}
+
+export async function getGlobalCategoriesForAdmin() {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select({
+    id: categories.id,
+    name: categories.name,
+    description: categories.description,
+    icon: categories.icon,
+    createdAt: categories.createdAt,
+    productCount: sql<number>`COUNT(${products.id})`,
+  }).from(categories)
+    .leftJoin(products, eq(products.categoryId, categories.id))
+    .where(sql`${categories.sellerId} IS NULL`)
+    .groupBy(categories.id, categories.name, categories.description, categories.icon, categories.createdAt)
+    .orderBy(categories.name);
+}
+
+export async function createGlobalCategory(data: Pick<InsertCategory, "name" | "description" | "icon">) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const name = data.name.trim();
+  const existing = await db.select({ id: categories.id }).from(categories)
+    .where(and(sql`${categories.sellerId} IS NULL`, sql`LOWER(${categories.name}) = LOWER(${name})`)).limit(1);
+  if (existing.length > 0) throw new Error("Ya existe una categoría global con ese nombre");
+  const result = await db.insert(categories).values({ sellerId: null, name, description: data.description?.trim() || null, icon: data.icon?.trim() || null });
+  return { id: result[0].insertId, name };
+}
+
+export async function updateGlobalCategory(categoryId: number, data: Pick<InsertCategory, "name" | "description" | "icon">) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const name = data.name.trim();
+  const [category] = await db.select({ id: categories.id }).from(categories)
+    .where(and(eq(categories.id, categoryId), sql`${categories.sellerId} IS NULL`)).limit(1);
+  if (!category) throw new Error("Categoría global no encontrada");
+  const duplicate = await db.select({ id: categories.id }).from(categories)
+    .where(and(sql`${categories.sellerId} IS NULL`, sql`${categories.id} <> ${categoryId}`, sql`LOWER(${categories.name}) = LOWER(${name})`)).limit(1);
+  if (duplicate.length > 0) throw new Error("Ya existe una categoría global con ese nombre");
+  await db.update(categories).set({ name, description: data.description?.trim() || null, icon: data.icon?.trim() || null }).where(eq(categories.id, categoryId));
+  return { success: true };
+}
+
+export async function deleteGlobalCategory(categoryId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [usage] = await db.select({ count: sql<number>`COUNT(*)` }).from(products).where(eq(products.categoryId, categoryId));
+  if (Number(usage?.count || 0) > 0) throw new Error("No puedes eliminar una categoría que tiene productos asociados");
+  const result = await db.delete(categories).where(and(eq(categories.id, categoryId), sql`${categories.sellerId} IS NULL`));
+  if (!result[0].affectedRows) throw new Error("Categoría global no encontrada");
+  return { success: true };
+}
+
+/** Una tienda solo puede usar las categorías generales o las suyas. */
+export async function assertCategoryAvailable(categoryId: number, sellerId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [category] = await db.select({ sellerId: categories.sellerId }).from(categories).where(eq(categories.id, categoryId)).limit(1);
+  if (!category || (category.sellerId !== null && category.sellerId !== sellerId)) throw new Error("Categoría no disponible para tu tienda");
 }
 
 export async function getCategoriesForSeller(sellerId: number) {
@@ -165,6 +227,21 @@ export async function createSellerCategory(sellerId: number, data: Pick<InsertCa
   if (existing.length > 0) throw new Error("Ya tienes una categoría con ese nombre");
   const result = await db.insert(categories).values({ sellerId, name, description: data.description?.trim() || null, icon: data.icon?.trim() || null });
   return { id: result[0].insertId, name };
+}
+
+export async function updateSellerCategory(sellerId: number, categoryId: number, data: Pick<InsertCategory, "name" | "description" | "icon">) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const name = data.name.trim();
+  const [category] = await db.select({ id: categories.id }).from(categories)
+    .where(and(eq(categories.id, categoryId), eq(categories.sellerId, sellerId))).limit(1);
+  if (!category) throw new Error("La categoría no existe o no pertenece a tu tienda");
+  const duplicate = await db.select({ id: categories.id }).from(categories)
+    .where(and(eq(categories.sellerId, sellerId), sql`${categories.id} <> ${categoryId}`, sql`LOWER(${categories.name}) = LOWER(${name})`)).limit(1);
+  if (duplicate.length > 0) throw new Error("Ya tienes una categoría con ese nombre");
+  await db.update(categories).set({ name, description: data.description?.trim() || null, icon: data.icon?.trim() || null })
+    .where(and(eq(categories.id, categoryId), eq(categories.sellerId, sellerId)));
+  return { success: true };
 }
 
 export type SellerCustomerInput = Pick<InsertSellerCustomer, "name" | "email" | "phone" | "address" | "city" | "notes">;
@@ -250,10 +327,20 @@ export async function getAllProductsBySeller(sellerId: number) {
   return await db.select().from(products).where(eq(products.sellerId, sellerId));
 }
 
+/** Productos activos de una tienda con el nombre de su categoría, para mostrar filtros legibles. */
+async function getStoreProductsWithCategory(sellerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select({ ...getTableColumns(products), categoryName: categories.name })
+    .from(products)
+    .leftJoin(categories, eq(categories.id, products.categoryId))
+    .where(and(eq(products.sellerId, sellerId), eq(products.isActive, 1)));
+}
+
 export async function getPublicSellerStore(sellerId: number) {
   const [profile, sellerProducts] = await Promise.all([
     getSellerProfile(sellerId),
-    getProductsBySeller(sellerId),
+    getStoreProductsWithCategory(sellerId),
   ]);
 
   if (!profile || profile.isBlocked === 1) return undefined;
@@ -405,7 +492,7 @@ export async function bulkImportProducts(sellerId: number, items: BulkProductInp
   if (!db) throw new Error("Database not available");
   const [sellerProducts, categoryRows] = await Promise.all([
     db.select().from(products).where(eq(products.sellerId, sellerId)),
-    db.select().from(categories),
+    db.select().from(categories).where(or(sql`${categories.sellerId} IS NULL`, eq(categories.sellerId, sellerId))),
   ]);
   const categoryByName = new Map(categoryRows.map(category => [category.name.trim().toLowerCase(), category.id]));
   const categoryById = new Map(categoryRows.map(category => [String(category.id), category.id]));
@@ -452,6 +539,42 @@ export async function softDeleteProduct(productId: number, sellerId: number) {
   if (!db) throw new Error("Database not available");
   const result = await db.update(products).set({ isActive: 0 }).where(and(eq(products.id, productId), eq(products.sellerId, sellerId)));
   if (result[0].affectedRows !== 1) throw new Error("Producto no encontrado o no pertenece a tu tienda");
+}
+
+export async function getSellerInventory(sellerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    id: products.id, name: products.name, sku: products.sku, stock: products.stock,
+    lowStockThreshold: products.lowStockThreshold, isActive: products.isActive,
+    reserved: sql<number>`coalesce((select sum(ir.quantity) from inventoryReservations ir where ir.productId = ${sql.raw("products.id")} and ir.status = 'active'), 0)`.mapWith(Number),
+  }).from(products).where(eq(products.sellerId, sellerId)).orderBy(sql`${products.stock} asc, ${products.name} asc`);
+}
+
+export async function adjustProductStock(input: { sellerId: number; productId: number; quantity: number; reason: string; operationKey: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  if (!Number.isInteger(input.quantity) || input.quantity === 0) throw new Error("La cantidad debe ser un entero distinto de cero");
+  if (!input.reason.trim()) throw new Error("El motivo del ajuste es obligatorio");
+  const operationKey = `seller:${input.sellerId}:${input.operationKey}`.slice(0, 160);
+  return db.transaction(async tx => {
+    const rows = await tx.select({ id: products.id, stock: products.stock }).from(products).where(and(eq(products.id, input.productId), eq(products.sellerId, input.sellerId))).limit(1).for("update");
+    if (!rows[0]) throw new Error("Producto no encontrado en tu tienda");
+    const existing = await tx.select({ id: inventoryMovements.id }).from(inventoryMovements).where(eq(inventoryMovements.operationKey, operationKey)).limit(1);
+    if (existing[0]) return { changed: false, stock: Number(rows[0].stock ?? 0) };
+    const nextStock = Number(rows[0].stock ?? 0) + input.quantity;
+    if (nextStock < 0) throw new Error("El ajuste no puede dejar el stock por debajo de cero");
+    await tx.update(products).set({ stock: nextStock }).where(eq(products.id, input.productId));
+    await tx.insert(inventoryMovements).values({ productId: input.productId, movementType: input.quantity > 0 ? "manual_restock" : "manual_adjustment", quantity: input.quantity, operationKey, reason: input.reason.trim() });
+    return { changed: true, stock: nextStock };
+  });
+}
+
+export async function getSellerInventoryReservations(sellerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const result = await db.execute(sql`SELECT ir.id, ir.orderId, ir.productId, p.name AS productName, ir.quantity, ir.status, ir.createdAt, ir.releasedAt FROM inventoryReservations ir INNER JOIN products p ON p.id = ir.productId WHERE p.sellerId = ${sellerId} ORDER BY ir.createdAt DESC LIMIT 100`);
+  return sqlRows(result);
 }
 
 // Cart queries
@@ -531,9 +654,10 @@ export async function getPublicProducts(productId?: number) {
   return await db.select({
     id: products.id, name: products.name, sku: products.sku, description: products.description, price: products.price,
     stock: products.stock, imageUrl: products.imageUrl, categoryId: products.categoryId,
-    sellerId: products.sellerId, sellerName: sellerProfiles.businessName,
+    sellerId: products.sellerId, sellerName: sellerProfiles.businessName, categoryName: categories.name,
   }).from(products)
     .innerJoin(sellerProfiles, eq(sellerProfiles.userId, products.sellerId))
+    .leftJoin(categories, eq(categories.id, products.categoryId))
     .where(and(eq(products.isActive, 1), eq(sellerProfiles.isBlocked, 0), productId ? eq(products.id, productId) : undefined))
     .orderBy(sql`${products.id} DESC`);
 }
@@ -542,13 +666,37 @@ export async function getPublicProducts(productId?: number) {
 export async function getWishlistItems(buyerId: number) {
   const db = await getDb();
   if (!db) return [];
-  return await db.select().from(wishlists).where(eq(wishlists.buyerId, buyerId));
+  return await db.select({
+    id: wishlists.id,
+    productId: products.id,
+    name: products.name,
+    price: products.price,
+    stock: products.stock,
+    imageUrl: products.imageUrl,
+    rating: products.rating,
+    totalReviews: products.totalReviews,
+    sellerName: sellerProfiles.businessName,
+    createdAt: wishlists.createdAt,
+  }).from(wishlists)
+    .innerJoin(products, eq(products.id, wishlists.productId))
+    .innerJoin(sellerProfiles, eq(sellerProfiles.userId, products.sellerId))
+    .where(and(eq(wishlists.buyerId, buyerId), eq(products.isActive, 1)))
+    .orderBy(sql`${wishlists.createdAt} DESC`);
 }
 
 export async function addToWishlist(buyerId: number, productId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
+  const existing = await db.select({ id: wishlists.id }).from(wishlists)
+    .where(and(eq(wishlists.buyerId, buyerId), eq(wishlists.productId, productId))).limit(1);
+  if (existing.length > 0) return;
   await db.insert(wishlists).values({ buyerId, productId });
+}
+
+export async function removeFromWishlist(buyerId: number, productId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(wishlists).where(and(eq(wishlists.buyerId, buyerId), eq(wishlists.productId, productId)));
 }
 
 // TODO: add feature queries here as your schema grows.
@@ -561,16 +709,47 @@ export async function getPaymentConfig(sellerId: number) {
   return result.length > 0 ? result[0] : null;
 }
 
+/** Lo único de la pasarela que puede salir al navegador: la clave privada nunca se devuelve. */
+export async function getPaymentConfigView(sellerId: number) {
+  const config = await getPaymentConfig(sellerId);
+  if (!config) return null;
+  return { gateway: config.gateway, publicKey: config.publicKey, hasPrivateKey: Boolean(config.privateKey), isActive: config.isActive, updatedAt: config.updatedAt };
+}
+
+/** Solo para uso interno del servidor (por ejemplo, al crear un cobro en la pasarela). */
+export async function getGatewayPrivateKey(sellerId: number) {
+  const config = await getPaymentConfig(sellerId);
+  return config?.privateKey ? decryptSecret(config.privateKey) : null;
+}
+
 export async function createPaymentConfig(sellerId: number, config: Omit<InsertPaymentGatewayConfig, 'sellerId'>) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  await db.insert(paymentGatewayConfigs).values({ ...config, sellerId } as InsertPaymentGatewayConfig);
+  await db.insert(paymentGatewayConfigs).values({ ...config, privateKey: encryptSecret(config.privateKey), sellerId } as InsertPaymentGatewayConfig);
 }
 
 export async function updatePaymentConfig(sellerId: number, config: Partial<Omit<InsertPaymentGatewayConfig, 'sellerId'>>) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  await db.update(paymentGatewayConfigs).set(config as any).where(eq(paymentGatewayConfigs.sellerId, sellerId));
+  const { privateKey, ...rest } = config;
+  // Una clave vacía significa "conservar la actual".
+  const values = privateKey ? { ...rest, privateKey: encryptSecret(privateKey) } : rest;
+  await db.update(paymentGatewayConfigs).set(values as any).where(eq(paymentGatewayConfigs.sellerId, sellerId));
+}
+
+/** Cifra las claves que quedaron guardadas en texto plano. Es seguro repetirla: solo toca las que aún no están cifradas. */
+export async function encryptLegacyGatewayKeys() {
+  const db = await getDb();
+  if (!db) return 0;
+  const rows = await db.select({ id: paymentGatewayConfigs.id, privateKey: paymentGatewayConfigs.privateKey }).from(paymentGatewayConfigs);
+  let changed = 0;
+  for (const row of rows) {
+    if (!row.privateKey || isEncryptedSecret(row.privateKey)) continue;
+    const result = await db.update(paymentGatewayConfigs).set({ privateKey: encryptSecret(row.privateKey) })
+      .where(and(eq(paymentGatewayConfigs.id, row.id), eq(paymentGatewayConfigs.privateKey, row.privateKey)));
+    changed += result[0].affectedRows;
+  }
+  return changed;
 }
 
 // Orders queries
@@ -641,6 +820,90 @@ export async function getSellerOrderDetails(orderId: number, sellerId: number) {
   };
 }
 
+export async function getBuyerOrderDetails(orderId: number, buyerId: number) {
+  const db = await getDb();
+  if (!db) return null;
+
+  const orderRows = await db.select({
+    order: orders,
+    customerName: users.name,
+    customerEmail: users.email,
+  })
+    .from(orders)
+    .leftJoin(users, eq(users.id, orders.buyerId))
+    .where(and(eq(orders.id, orderId), eq(orders.buyerId, buyerId)))
+    .limit(1);
+
+  const row = orderRows[0];
+  if (!row) return null;
+
+  const items = await db.select({
+    id: orderItems.id,
+    productId: orderItems.productId,
+    quantity: orderItems.quantity,
+    priceAtPurchase: orderItems.priceAtPurchase,
+    productName: products.name,
+    imageUrl: products.imageUrl,
+  })
+    .from(orderItems)
+    .leftJoin(products, eq(products.id, orderItems.productId))
+    .where(eq(orderItems.orderId, orderId));
+
+  return {
+    order: row.order,
+    customer: { name: row.customerName, email: row.customerEmail },
+    items,
+    history: await getOrderStatusHistory(orderId),
+  };
+}
+
+export async function getBuyerReviews(buyerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    id: productReviews.id,
+    productId: productReviews.productId,
+    rating: productReviews.rating,
+    comment: productReviews.comment,
+    createdAt: productReviews.createdAt,
+    productName: products.name,
+    imageUrl: products.imageUrl,
+  })
+    .from(productReviews)
+    .leftJoin(products, eq(products.id, productReviews.productId))
+    .where(eq(productReviews.buyerId, buyerId));
+}
+
+export async function getBuyerReviewCandidates(buyerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const purchased = await db.selectDistinct({
+    productId: products.id,
+    productName: products.name,
+    imageUrl: products.imageUrl,
+  })
+    .from(orders)
+    .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
+    .innerJoin(products, eq(products.id, orderItems.productId))
+    .where(and(eq(orders.buyerId, buyerId), inArray(orders.status, ["delivered", "completed"])));
+  const reviewed = await db.select({ productId: productReviews.productId })
+    .from(productReviews)
+    .where(eq(productReviews.buyerId, buyerId));
+  const reviewedIds = new Set(reviewed.map(item => item.productId));
+  return purchased.filter(item => !reviewedIds.has(item.productId));
+}
+
+export async function createBuyerProductReview(input: InsertProductReview) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const candidates = await getBuyerReviewCandidates(input.buyerId);
+  if (!candidates.some(item => item.productId === input.productId)) {
+    throw new Error("Solo puedes reseñar productos de pedidos entregados");
+  }
+  await db.insert(productReviews).values(input);
+  return { success: true };
+}
+
 export async function getOrdersByBuyer(buyerId: number) {
   const db = await getDb();
   if (!db) return [];
@@ -662,8 +925,79 @@ export async function getDeliveryDriversBySeller(sellerId: number) {
 export async function createDeliveryDriver(sellerId: number, data: Omit<InsertDeliveryDriver, "id" | "sellerId" | "createdAt" | "updatedAt">) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  const result = await db.insert(deliveryDrivers).values({ ...data, sellerId });
+  const email = data.email?.trim().toLowerCase() || null;
+  if (email) {
+    const [duplicate] = await db.select({ id: deliveryDrivers.id }).from(deliveryDrivers)
+      .where(and(eq(deliveryDrivers.sellerId, sellerId), eq(deliveryDrivers.email, email), eq(deliveryDrivers.isActive, 1))).limit(1);
+    if (duplicate) throw new Error("Ya invitaste a un repartidor con ese correo");
+  }
+  const result = await db.insert(deliveryDrivers).values({ ...data, email, userId: null, sellerId });
   return result[0].insertId;
+}
+
+/** Invitaciones pendientes para el correo de la cuenta (la cuenta aún no está vinculada). */
+export async function getDriverInvitations(email: string | null | undefined) {
+  const db = await getDb();
+  const clean = email?.trim().toLowerCase();
+  if (!db || !clean) return [];
+  return db.select({
+    id: deliveryDrivers.id, name: deliveryDrivers.name, sellerId: deliveryDrivers.sellerId, storeName: sellerProfiles.businessName,
+  }).from(deliveryDrivers)
+    .innerJoin(sellerProfiles, eq(sellerProfiles.userId, deliveryDrivers.sellerId))
+    .where(and(eq(deliveryDrivers.email, clean), sql`${deliveryDrivers.userId} IS NULL`, eq(deliveryDrivers.isActive, 1)));
+}
+
+/** El repartidor acepta: su cuenta queda vinculada y pasa a tener el rol de repartidor. */
+export async function acceptDriverInvitation(input: { driverId: number; user: { id: number; email: string | null; role: string } }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  if (input.user.role === "admin" || input.user.role === "seller") throw new Error("Una cuenta de administrador o de vendedor no puede ser repartidor. Usa otra cuenta.");
+  const email = input.user.email?.trim().toLowerCase();
+  if (!email) throw new Error("Tu cuenta no tiene un correo para validar la invitación");
+  const result = await db.update(deliveryDrivers).set({ userId: input.user.id })
+    .where(and(eq(deliveryDrivers.id, input.driverId), eq(deliveryDrivers.email, email), sql`${deliveryDrivers.userId} IS NULL`, eq(deliveryDrivers.isActive, 1)));
+  if (result[0].affectedRows !== 1) throw new Error("La invitación ya no está disponible");
+  await setUserRole(input.user.id, "driver");
+  return { success: true };
+}
+
+/** La tienda desvincula o da de baja a un repartidor propio. */
+export async function removeDeliveryDriver(sellerId: number, driverId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [driver] = await db.select().from(deliveryDrivers).where(and(eq(deliveryDrivers.id, driverId), eq(deliveryDrivers.sellerId, sellerId))).limit(1);
+  if (!driver) throw new Error("Repartidor no encontrado");
+  const [open] = await db.select({ id: deliveryAssignments.id }).from(deliveryAssignments)
+    .where(and(eq(deliveryAssignments.driverId, driverId), inArray(deliveryAssignments.status, ["notified", "accepted", "picked_up"]))).limit(1);
+  if (open) throw new Error("Este repartidor tiene entregas en curso");
+  await db.update(deliveryDrivers).set({ isActive: 0, isAvailable: 0 }).where(eq(deliveryDrivers.id, driverId));
+  return { success: true };
+}
+
+/** ¿La cuenta sigue vinculada como repartidor de alguna tienda? */
+export async function isLinkedDriver(userId: number) {
+  const db = await getDb();
+  if (!db) return false;
+  const [row] = await db.select({ id: deliveryDrivers.id }).from(deliveryDrivers)
+    .where(and(eq(deliveryDrivers.userId, userId), eq(deliveryDrivers.isActive, 1))).limit(1);
+  return Boolean(row);
+}
+
+/** El repartidor cobra el pedido que tiene asignado (efectivo, POS o transferencia). */
+export async function registerDriverCollection(input: { userId: number; assignmentId: number; method: string; reference?: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const rows = await db.execute(sql`
+    SELECT da.orderId, da.status AS assignmentStatus
+    FROM deliveryAssignments da
+    INNER JOIN deliveryDrivers dd ON dd.id = da.driverId
+    WHERE da.id = ${input.assignmentId} AND dd.userId = ${input.userId} AND dd.isActive = 1
+    LIMIT 1
+  `);
+  const assignment = sqlRows(rows)[0];
+  if (!assignment) throw new Error("Entrega no encontrada para este repartidor");
+  if (assignment.assignmentStatus === "notified") throw new Error("Acepta la entrega antes de cobrar");
+  return registerOrderPayment({ orderId: Number(assignment.orderId), actorId: input.userId, actorRole: "driver", viaAssignment: true, method: input.method, reference: input.reference });
 }
 
 export async function getShippingCarriers() {
@@ -699,7 +1033,8 @@ export async function getDeliveryAssignmentsByDriverUser(userId: number) {
   const db = await getDb();
   if (!db) return [];
   const result = await db.execute(sql`
-    SELECT da.*, o.totalAmount, o.status AS orderStatus, o.deliveryAddress, o.phone,
+    SELECT da.*, o.totalAmount, o.paymentMethod, o.paymentStatus, o.cashTendered, o.paidMethod, o.paymentReference,
+      o.status AS orderStatus, o.deliveryAddress, o.phone,
       sp.businessName AS storeName, sc.name AS carrierName
     FROM deliveryAssignments da
     INNER JOIN deliveryDrivers dd ON dd.id = da.driverId
@@ -846,7 +1181,14 @@ export async function transitionOrderStatus(input: {
           quantity: item.quantity,
           operationKey,
         });
+        await tx.update(inventoryReservations).set({ status: "released", releasedAt: new Date() })
+          .where(and(eq(inventoryReservations.orderId, input.orderId), eq(inventoryReservations.productId, item.productId), eq(inventoryReservations.status, "active")));
       }
+    }
+
+    if (input.nextStatus === "delivered" || input.nextStatus === "completed") {
+      await tx.update(inventoryReservations).set({ status: "fulfilled", releasedAt: new Date() })
+        .where(and(eq(inventoryReservations.orderId, input.orderId), eq(inventoryReservations.status, "active")));
     }
 
     await tx.update(orders).set({ status: input.nextStatus }).where(eq(orders.id, input.orderId));
@@ -905,6 +1247,7 @@ export async function createSecureOrder(input: {
   deliveryAddress: string;
   phone: string;
   paymentMethod: string;
+  cashTendered?: number | null;
   notes?: string;
 }) {
   const db = await getDb();
@@ -913,7 +1256,7 @@ export async function createSecureOrder(input: {
   for (const item of input.items) uniqueItems.set(item.productId, (uniqueItems.get(item.productId) ?? 0) + item.quantity);
   const productIds = Array.from(uniqueItems.keys());
   const settings = await getSellerStoreSettings(input.sellerId);
-  const config = settings ?? { minimumOrderAmount: 0, shippingCost: 0, freeShippingThreshold: 0, deliveryEnabled: 1, paymentMethods: "transferencia" };
+  const config = settings ?? { minimumOrderAmount: 0, shippingCost: 0, freeShippingThreshold: 0, deliveryEnabled: 1, paymentMethods: DEFAULT_PAYMENT_METHODS };
 
   return db.transaction(async (tx) => {
     const existing = await tx.select().from(orders).where(eq(orders.idempotencyKey, input.idempotencyKey)).limit(1);
@@ -923,8 +1266,8 @@ export async function createSecureOrder(input: {
     if (rows.length !== productIds.length) throw new Error("Uno o más productos no existen");
     if (rows.some(product => product.sellerId !== input.sellerId || product.isActive !== 1)) throw new Error("El catálogo cambió; revisa los productos seleccionados");
 
-    const allowedPayments = String(config.paymentMethods ?? "transferencia").split(",").map(value => value.trim()).filter(Boolean);
-    if (!allowedPayments.includes(input.paymentMethod)) throw new Error("Método de pago no disponible para esta tienda");
+    const allowedPayments = parsePaymentMethods(config.paymentMethods);
+    if (!(allowedPayments as string[]).includes(input.paymentMethod)) throw new Error("Método de pago no disponible para esta tienda");
     if (!input.deliveryAddress.trim() || !input.phone.trim()) throw new Error("Dirección y teléfono son obligatorios");
 
     const lineItems = rows.map(product => {
@@ -933,8 +1276,9 @@ export async function createSecureOrder(input: {
       return { product, quantity, lineTotal: product.price * quantity };
     });
     const subtotal = lineItems.reduce((total, item) => total + item.lineTotal, 0);
+    if (input.paymentMethod === "efectivo" && input.cashTendered != null && input.cashTendered < subtotal + calculateShipping(config, subtotal)) throw new Error("El monto con el que pagarás no cubre el total del pedido");
     if (subtotal < Number(config.minimumOrderAmount ?? 0)) throw new Error("El pedido no alcanza el mínimo de compra");
-    const shipping = config.deliveryEnabled === 0 || (Number(config.freeShippingThreshold ?? 0) > 0 && subtotal >= Number(config.freeShippingThreshold)) ? 0 : Number(config.shippingCost ?? 0);
+    const shipping = calculateShipping(config, subtotal);
 
     const orderResult = await tx.insert(orders).values({
       buyerId: input.buyerId,
@@ -948,6 +1292,7 @@ export async function createSecureOrder(input: {
       deliveryAddress: input.deliveryAddress.trim(),
       phone: input.phone.trim(),
       paymentMethod: input.paymentMethod,
+      cashTendered: input.paymentMethod === "efectivo" ? input.cashTendered ?? null : null,
       notes: input.notes?.trim() || null,
     });
     const orderId = Number(orderResult[0].insertId);
@@ -956,6 +1301,7 @@ export async function createSecureOrder(input: {
       if (updated[0].affectedRows !== 1) throw new Error(`Stock insuficiente para ${item.product.name}`);
       await tx.insert(orderItems).values({ orderId, productId: item.product.id, quantity: item.quantity, priceAtPurchase: item.product.price });
       await tx.insert(inventoryMovements).values({ productId: item.product.id, orderId, movementType: "sale", quantity: -item.quantity, operationKey: `order:${input.idempotencyKey}:product:${item.product.id}` });
+      await tx.insert(inventoryReservations).values({ productId: item.product.id, orderId, quantity: item.quantity, status: "active", operationKey: `reservation:${input.idempotencyKey}:product:${item.product.id}` });
     }
     await tx.insert(orderStatusHistory).values({ orderId, fromStatus: null, toStatus: "pending", actorId: input.buyerId, note: "Orden creada" });
     await tx.insert(notifications).values({
@@ -1296,4 +1642,142 @@ export async function createAnalyticsEvent(event: { eventType: string; userId?: 
   const db = await getDb();
   if (!db) return;
   await db.insert(analyticsEvents).values(event);
+}
+
+
+type ShippingConfig = { deliveryEnabled?: number | null; freeShippingThreshold?: number | null; shippingCost?: number | null };
+
+/** Misma regla de envío para la vista previa y para el pedido real. */
+export function calculateShipping(config: ShippingConfig, subtotal: number) {
+  if (config.deliveryEnabled === 0) return 0;
+  const freeFrom = Number(config.freeShippingThreshold ?? 0);
+  if (freeFrom > 0 && subtotal >= freeFrom) return 0;
+  return Number(config.shippingCost ?? 0);
+}
+
+/** Carrito del comprador agrupado por tienda, con envío, mínimo y formas de pago de cada una. */
+export async function getCheckoutPreview(buyerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.select({
+    cartItemId: cartItems.id,
+    productId: products.id,
+    name: products.name,
+    price: products.price,
+    stock: products.stock,
+    imageUrl: products.imageUrl,
+    isActive: products.isActive,
+    sellerId: products.sellerId,
+    quantity: sql<number>`coalesce(${cartItems.quantity}, 1)`.mapWith(Number),
+    sellerName: sellerProfiles.businessName,
+    sellerBlocked: sellerProfiles.isBlocked,
+  }).from(cartItems)
+    .innerJoin(products, eq(cartItems.productId, products.id))
+    .innerJoin(sellerProfiles, eq(sellerProfiles.userId, products.sellerId))
+    .where(eq(cartItems.buyerId, buyerId));
+
+  const groups = new Map<number, typeof rows>();
+  for (const row of rows) groups.set(row.sellerId, [...(groups.get(row.sellerId) ?? []), row]);
+
+  const result = [];
+  for (const [sellerId, items] of Array.from(groups)) {
+    const settings = await getSellerStoreSettings(sellerId);
+    const config = settings ?? { minimumOrderAmount: 0, shippingCost: 0, freeShippingThreshold: 0, deliveryEnabled: 1, paymentMethods: DEFAULT_PAYMENT_METHODS, paymentAlias: null };
+    const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const shipping = calculateShipping(config, subtotal);
+    const problems = items.flatMap(item => [
+      item.isActive !== 1 || item.sellerBlocked ? `${item.name} ya no está disponible` : null,
+      (item.stock ?? 0) < item.quantity ? `${item.name}: solo quedan ${item.stock ?? 0}` : null,
+    ]).filter((value): value is string => Boolean(value));
+    if (subtotal < Number(config.minimumOrderAmount ?? 0)) problems.push(`El pedido mínimo de esta tienda es de ₲${Number(config.minimumOrderAmount).toLocaleString("es-PY")}`);
+    result.push({
+      sellerId,
+      sellerName: items[0].sellerName,
+      items: items.map(({ sellerName, sellerBlocked, isActive, ...item }) => item),
+      subtotal,
+      shipping,
+      total: subtotal + shipping,
+      paymentMethods: parsePaymentMethods(config.paymentMethods),
+      paymentAlias: config.paymentAlias ?? null,
+      problems,
+    });
+  }
+  return result;
+}
+
+/** Crea un pedido por cada tienda del carrito y quita del carrito lo que se pidió. */
+export async function checkoutCart(input: {
+  buyerId: number;
+  attemptKey: string;
+  deliveryAddress: string;
+  phone: string;
+  paymentMethod: string;
+  notes?: string;
+  cashTendered?: Record<number, number>;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const groups = await getCheckoutPreview(input.buyerId);
+  if (groups.length === 0) throw new Error("Tu carrito está vacío");
+  const created: { orderId: number; sellerId: number; sellerName: string; total: number }[] = [];
+  const failed: { sellerId: number; sellerName: string; message: string }[] = [];
+
+  for (const group of groups) {
+    try {
+      const result = await createSecureOrder({
+        buyerId: input.buyerId,
+        sellerId: group.sellerId,
+        idempotencyKey: `${input.attemptKey}:${group.sellerId}`,
+        items: group.items.map(item => ({ productId: item.productId, quantity: item.quantity })),
+        deliveryAddress: input.deliveryAddress,
+        phone: input.phone,
+        paymentMethod: input.paymentMethod,
+        cashTendered: input.cashTendered?.[group.sellerId] ?? null,
+        notes: input.notes,
+      });
+      await db.delete(cartItems).where(and(eq(cartItems.buyerId, input.buyerId), inArray(cartItems.productId, group.items.map(item => item.productId))));
+      created.push({ orderId: result.order.id, sellerId: group.sellerId, sellerName: group.sellerName, total: result.order.totalAmount });
+    } catch (error) {
+      failed.push({ sellerId: group.sellerId, sellerName: group.sellerName, message: error instanceof Error ? error.message : "No se pudo crear el pedido" });
+    }
+  }
+  return { created, failed };
+}
+
+/** La tienda (o el repartidor, a través de ella) registra el cobro y la forma de pago realmente usada. */
+export async function registerOrderPayment(input: {
+  orderId: number;
+  actorId: number;
+  actorRole: string;
+  /** true solo cuando quien llama ya comprobó que la orden está asignada a este repartidor. */
+  viaAssignment?: boolean;
+  method: string;
+  reference?: string;
+}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  if (!(PAYMENT_METHODS as readonly string[]).includes(input.method)) throw new Error("Forma de pago no válida");
+  return db.transaction(async (tx) => {
+    const [order] = await tx.select().from(orders).where(eq(orders.id, input.orderId)).limit(1).for("update");
+    if (!order) throw new Error("Orden no encontrada");
+    if (input.actorRole !== "admin" && !input.viaAssignment && order.sellerId !== input.actorId) throw new Error("Unauthorized");
+    if (order.status === "cancelled" || order.status === "refunded") throw new Error("No se puede cobrar una orden cancelada o reembolsada");
+    if (order.paymentStatus === "paid") return { changed: false, order };
+    await tx.update(orders).set({
+      paymentStatus: "paid",
+      paidMethod: input.method,
+      paymentReference: input.reference?.trim() || null,
+      paidAt: new Date(),
+      paidBy: input.actorId,
+    }).where(eq(orders.id, input.orderId));
+    await tx.insert(notifications).values({
+      recipientId: order.buyerId,
+      type: "payment_received",
+      title: `Pago de la orden #${order.id} registrado`,
+      message: `Se registró el pago de ₲${Number(order.totalAmount).toLocaleString("es-PY")} de tu orden #${order.id}.`,
+      orderId: order.id,
+    });
+    const [updated] = await tx.select().from(orders).where(eq(orders.id, input.orderId)).limit(1);
+    return { changed: true, order: updated };
+  });
 }

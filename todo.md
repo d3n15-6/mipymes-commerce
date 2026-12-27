@@ -75,6 +75,14 @@
 - [x] Incorporar permisos administrativos por tienda con capacidades de ver y gestionar.
 - [x] Añadir migración no destructiva `0008_complete_arachne.sql`, pruebas administrativas y verificación del Preview.
 
+## Fase futura: Gestión de casos para superadministración
+
+- [ ] Definir el flujo de atención de reclamos y denuncias, con estados, prioridades, responsables y criterios de escalamiento.
+- [ ] Diseñar equipos/departamentos y permisos específicos por función antes de ampliar los roles administrativos actuales.
+- [ ] Diseñar las entidades para casos, asignaciones, notas/evidencias y su historial de auditoría, minimizando los datos sensibles almacenados.
+- [ ] Implementar una bandeja administrativa protegida para recibir, asignar, revisar y cerrar casos; las alertas de fraude o cumplimiento deben requerir revisión humana y no determinar culpabilidad automáticamente.
+- [ ] Revisar con asesoría legal y de cumplimiento el tratamiento, acceso y retención de información sobre denuncias sensibles antes de habilitar esos flujos.
+
 ## Próxima fase sugerida
 
 - [ ] Aplicar la misma matriz granular a cada procedimiento operativo de moderación y gestión de catálogo.
@@ -121,7 +129,10 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Añadir importación CSV/TSV desde el dashboard del vendedor con mapeo de columnas, separadores, decimales y reporte de errores.
 - [x] Permitir actualización por código/SKU o nombre sin sobrescribir campos vacíos por accidente.
 - [x] Añadir movimientos de inventario idempotentes y validación atómica de stock durante checkout; quedan pendientes ajustes manuales y reservas separadas.
-- [ ] Añadir categorías administrables por vendedor o definir las categorías globales y sus permisos de uso.
+- [x] Administrar categorías propias por vendedor, manteniendo separadas las categorías globales del marketplace.
+- [x] Mostrar categorías globales y propias en el selector/filtro de productos del dashboard del vendedor.
+- [x] Añadir icono de edición junto al nombre de cada categoría propia y permitir corregir su nombre y descripción.
+- [x] Proteger la edición por `sellerId`, impedir categorías duplicadas y actualizar la lista después de guardar.
 - [ ] Comprimir y validar imágenes en el cliente y almacenarlas mediante el sistema de archivos existente, sin guardar base64 grande en MySQL.
 
 ### Carrito, checkout y delivery
@@ -194,3 +205,57 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Añadir procedimientos tRPC protegidos para listar, contar y marcar notificaciones como leídas.
 - [x] Crear la página `/notifications` y el contador responsive del Navbar.
 - [x] Validar con 20 pruebas Vitest, typecheck, build y `git diff --check`.
+
+## Fase 24: Centro de cuenta del comprador
+
+- [x] Crear panel de datos personales en `/profile` para compradores.
+- [x] Consultar el perfil comprador real mediante `auth.getBuyerProfile`.
+- [x] Permitir editar teléfono, dirección, ciudad, país y género.
+- [x] Guardar cambios mediante `auth.updateBuyerProfile` con estados de carga, éxito y error.
+- [x] Identificar la sección como `Configuración de datos personales` y añadir acceso directo desde el centro de cuenta.
+- [x] Añadir accesos rápidos al historial de compras, notificaciones, favoritos y catálogo.
+- [x] Integrar en `/profile` un resumen de las tres compras más recientes con estado, fecha, total y acceso al detalle.
+- [x] Mantener `/orders` como historial completo con cancelación de pedidos pendientes y navegación a `/orders/:id`.
+- [x] Integrar en `/profile` las tres notificaciones más recientes con contador de no leídas.
+- [x] Permitir marcar una notificación o todas como leídas desde el centro de cuenta.
+- [x] Conectar reseñas persistentes al centro de cuenta y permitir valorar productos de pedidos entregados.
+- [x] Conectar la lista de favoritos persistente a `/wishlist` y mostrar un resumen en `/profile`.
+- [x] Permitir quitar favoritos y agregar productos guardados al carrito.
+- [x] Precargar en checkout los datos de contacto y entrega del perfil comprador.
+- [x] Restringir carrito y checkout a cuentas compradoras, manteniendo cobros contra entrega con efectivo, transferencia y POS.
+- [ ] Próxima fase: reemplazar la pantalla pública `/reviews` basada en mock por datos persistentes.
+- [ ] Próxima fase: añadir preferencias de notificaciones, seguridad y direcciones guardadas.
+
+## Antes del lanzamiento (pendiente)
+
+Datos de EJEMPLO que hay que reemplazar por los reales:
+
+- [ ] Reemplazar en `shared/business.ts` el correo (`info@mipymesmarket.com`), el teléfono (`+595 21 123 456`), la ciudad y el responsable que opera el sitio. Se usan en el pie de página, Contacto, Política de Privacidad, Términos y Soporte.
+- [ ] Revisar con un abogado la Política de Privacidad (`/privacy`) y los Términos y Condiciones (`/terms`): son textos generales, no un asesoramiento legal.
+- [ ] Revisar y completar el contenido de Sobre nosotros, Preguntas frecuentes, Guía del vendedor y Soporte para vendedores (`client/src/pages/InfoPages.tsx`).
+- [ ] Actualizar la fecha "Última actualización" en `shared/business.ts` cuando cambien los textos legales.
+
+Otros pendientes conocidos:
+
+- [x] Dejar de devolver al navegador la clave privada de la pasarela (`payments.getConfig`) y guardarla cifrada (AES-256-GCM).
+- [ ] Definir `PAYMENT_ENCRYPTION_KEY` (una frase larga y secreta) en las variables de entorno; si falta, se usa `JWT_SECRET`. Si esa clave cambia, hay que volver a cargar las claves de pasarela.
+- [ ] Paginar el catálogo y la lista de productos (hoy se cargan todos juntos).
+- [ ] Conectar el buscador del encabezado con el catálogo.
+- [ ] Ignorar `backups/` en `.gitignore` y no subir respaldos al repositorio.
+- [ ] Dejar el repositorio de GitHub en privado.
+- [ ] Descartar la rama `vendedor`, ya absorbida por `categorias-clientes`.
+
+## Fase futura: Sistema de anuncios dentro del marketplace
+
+- [ ] Crear campañas de anuncios para productos y tiendas desde el dashboard del vendedor.
+- [ ] Configurar creatividad del anuncio: imagen, título, descripción y enlace.
+- [ ] Definir formatos y ubicaciones: inicio, catálogo, categoría, búsqueda, producto y tienda.
+- [ ] Configurar fechas, presupuesto máximo y estado de la campaña.
+- [ ] Implementar flujo `Borrador → Pendiente de revisión → Aprobado → Activo → Finalizado`.
+- [ ] Crear revisión administrativa con opciones de aprobar, rechazar, pausar y reactivar.
+- [ ] Identificar todos los anuncios como `Patrocinado` o `Publicidad`.
+- [ ] Pausar automáticamente por presupuesto agotado, vencimiento, falta de stock o bloqueo de la tienda.
+- [ ] Medir impresiones, clics, vistas, agregados al carrito, compras y conversión.
+- [ ] Mostrar reportes de gasto y rendimiento al vendedor y métricas globales al administrador.
+- [ ] Comenzar con presupuesto fijo por período y dejar CPC, CPM y subastas para una evaluación posterior.
+- [ ] Diseñar tablas, permisos, atribución de ventas y conexión con pagos antes de programar la funcionalidad.

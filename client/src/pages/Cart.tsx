@@ -51,7 +51,7 @@ export default function Cart() {
                   </div>
                 ))}
                 <div className="flex justify-between text-xl font-bold"><span>Total</span><span className="text-blue-600">{formatGs(total)}</span></div>
-                <Button className="w-full" size="lg" disabled>Pago: próximamente</Button>
+                <Link href="/checkout"><a className="block"><Button className="w-full" size="lg">Continuar con el pedido</Button></a></Link>
               </CardContent>
             </Card>
           )}

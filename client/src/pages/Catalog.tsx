@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "wouter";
 import { trpc } from "@/lib/trpc";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -7,8 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export default function Catalog() {
-  const [search, setSearch] = useState("");
-  const [categoryId, setCategoryId] = useState("");
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(params.get("q") ?? "");
+  const [categoryId, setCategoryId] = useState(params.get("category") ?? "");
+  // el menú de categorías cambia la dirección sin recargar la página
+  useEffect(() => { setCategoryId(params.get("category") ?? ""); setSearch(params.get("q") ?? ""); }, [params]);
   const [sort, setSort] = useState("");
   const { data: products = [], isLoading, isError } = trpc.products.list.useQuery();
   const { data: categories = [] } = trpc.products.getCategories.useQuery();

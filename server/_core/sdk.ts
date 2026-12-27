@@ -316,8 +316,9 @@ class SDKServer {
     // seller or buyer profile was created.
     if (user.role !== "admin") {
       const sellerProfile = await db.getSellerProfile(user.id);
-      const buyerProfile = sellerProfile ? undefined : await db.getBuyerProfile(user.id);
-      const profileRole = sellerProfile ? "seller" : buyerProfile ? "buyer" : "user";
+      const linkedDriver = sellerProfile ? false : await db.isLinkedDriver(user.id);
+      const buyerProfile = sellerProfile || linkedDriver ? undefined : await db.getBuyerProfile(user.id);
+      const profileRole = sellerProfile ? "seller" : linkedDriver ? "driver" : buyerProfile ? "buyer" : "user";
       if (user.role !== profileRole) {
         await db.setUserRole(user.id, profileRole);
         user = { ...user, role: profileRole };

@@ -168,6 +168,7 @@ export const products = mysqlTable("products", {
   unit: varchar("unit", { length: 50 }).default("unidad").notNull(),
   price: int("price").notNull(),
   stock: int("stock").default(0),
+  lowStockThreshold: int("lowStockThreshold").default(5).notNull(),
   imageUrl: text("imageUrl"),
   rating: int("rating").default(0),
   totalReviews: int("totalReviews").default(0),
@@ -286,6 +287,15 @@ export const orders = mysqlTable("orders", {
   deliveryAddress: text("deliveryAddress"),
   phone: varchar("phone", { length: 30 }),
   paymentMethod: varchar("paymentMethod", { length: 80 }),
+  /** Estado del cobro: pending hasta que la tienda o el repartidor registra el pago. */
+  paymentStatus: varchar("paymentStatus", { length: 20 }).default("pending").notNull(),
+  /** Efectivo: monto con el que dice que pagará el cliente, para preparar el cambio. */
+  cashTendered: int("cashTendered"),
+  /** Forma de pago realmente usada al cobrar (puede diferir de la elegida). */
+  paidMethod: varchar("paidMethod", { length: 80 }),
+  paymentReference: varchar("paymentReference", { length: 120 }),
+  paidAt: timestamp("paidAt"),
+  paidBy: int("paidBy"),
   notes: text("notes"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
@@ -299,6 +309,8 @@ export const deliveryDrivers = mysqlTable("deliveryDrivers", {
   id: int("id").autoincrement().primaryKey(),
   sellerId: int("sellerId").notNull(),
   userId: int("userId"),
+  /** Correo con el que la tienda invitó al repartidor; userId se completa cuando acepta. */
+  email: varchar("email", { length: 320 }),
   name: varchar("name", { length: 160 }).notNull(),
   phone: varchar("phone", { length: 30 }).notNull(),
   vehicleType: varchar("vehicleType", { length: 40 }).default("motocicleta").notNull(),
@@ -387,11 +399,27 @@ export const inventoryMovements = mysqlTable("inventoryMovements", {
   movementType: varchar("movementType", { length: 30 }).notNull(),
   quantity: int("quantity").notNull(),
   operationKey: varchar("operationKey", { length: 160 }).notNull().unique(),
+  reason: text("reason"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
 export type InventoryMovement = typeof inventoryMovements.$inferSelect;
 export type InsertInventoryMovement = typeof inventoryMovements.$inferInsert;
+
+/** Reservas auditables asociadas a órdenes; el stock físico ya se descuenta atómicamente al crear la orden. */
+export const inventoryReservations = mysqlTable("inventoryReservations", {
+  id: int("id").autoincrement().primaryKey(),
+  productId: int("productId").notNull(),
+  orderId: int("orderId").notNull(),
+  quantity: int("quantity").notNull(),
+  status: varchar("status", { length: 20 }).default("active").notNull(),
+  operationKey: varchar("operationKey", { length: 180 }).notNull().unique(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  releasedAt: timestamp("releasedAt"),
+});
+
+export type InventoryReservation = typeof inventoryReservations.$inferSelect;
+export type InsertInventoryReservation = typeof inventoryReservations.$inferInsert;
 
 /** In-app notifications for buyers, sellers and future operational roles. */
 export const notifications = mysqlTable("notifications", {
