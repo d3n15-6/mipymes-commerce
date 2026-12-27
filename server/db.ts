@@ -229,6 +229,21 @@ export async function createSellerCategory(sellerId: number, data: Pick<InsertCa
   return { id: result[0].insertId, name };
 }
 
+export async function updateSellerCategory(sellerId: number, categoryId: number, data: Pick<InsertCategory, "name" | "description" | "icon">) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const name = data.name.trim();
+  const [category] = await db.select({ id: categories.id }).from(categories)
+    .where(and(eq(categories.id, categoryId), eq(categories.sellerId, sellerId))).limit(1);
+  if (!category) throw new Error("La categoría no existe o no pertenece a tu tienda");
+  const duplicate = await db.select({ id: categories.id }).from(categories)
+    .where(and(eq(categories.sellerId, sellerId), sql`${categories.id} <> ${categoryId}`, sql`LOWER(${categories.name}) = LOWER(${name})`)).limit(1);
+  if (duplicate.length > 0) throw new Error("Ya tienes una categoría con ese nombre");
+  await db.update(categories).set({ name, description: data.description?.trim() || null, icon: data.icon?.trim() || null })
+    .where(and(eq(categories.id, categoryId), eq(categories.sellerId, sellerId)));
+  return { success: true };
+}
+
 export type SellerCustomerInput = Pick<InsertSellerCustomer, "name" | "email" | "phone" | "address" | "city" | "notes">;
 
 export async function getSellerCustomers(sellerId: number) {

@@ -423,3 +423,14 @@ La decisión es utilizarlo como referencia funcional y trasladar su lógica a Re
 - [x] Mostrar resumen de creados, actualizados y errores con número de fila.
 - [x] Invalidar el catálogo del vendedor después de una importación exitosa.
 - [x] Validar con typecheck, pruebas y build antes de sincronizar `main`.
+
+## Fase 26: Categorías del marketplace y categorías propias de la tienda
+
+- [x] Verificar en la base real de Bodega Oneline que existen las cinco categorías del marketplace y las categorías propias `Bebidas` y `Panificados`.
+- [x] Confirmar que los valores mostrados como `Categorías 3` y `Categorías 30002` eran una representación incorrecta de IDs en la interfaz, no nombres almacenados incorrectamente.
+- [x] Mantener el selector y filtro de productos conectado a la consulta combinada de categorías globales y categorías propias del vendedor.
+- [x] Agregar la mutación tRPC protegida `products.updateCategory` para editar exclusivamente categorías propias de la tienda autenticada.
+- [x] Agregar el icono de edición junto al nombre de cada categoría propia, con edición inline de nombre y descripción.
+- [x] Impedir la edición de categorías globales, categorías de otras tiendas y nombres duplicados dentro de la misma tienda.
+- [x] Invalidar la consulta de categorías después de crear o editar para reflejar los cambios inmediatamente.
+- [x] Validar con `pnpm check` y `pnpm build`; no se agregaron migraciones ni cambios de esquema.

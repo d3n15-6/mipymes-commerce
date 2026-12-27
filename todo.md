@@ -121,7 +121,10 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Añadir importación CSV/TSV desde el dashboard del vendedor con mapeo de columnas, separadores, decimales y reporte de errores.
 - [x] Permitir actualización por código/SKU o nombre sin sobrescribir campos vacíos por accidente.
 - [x] Añadir movimientos de inventario idempotentes y validación atómica de stock durante checkout; quedan pendientes ajustes manuales y reservas separadas.
-- [ ] Añadir categorías administrables por vendedor o definir las categorías globales y sus permisos de uso.
+- [x] Administrar categorías propias por vendedor, manteniendo separadas las categorías globales del marketplace.
+- [x] Mostrar categorías globales y propias en el selector/filtro de productos del dashboard del vendedor.
+- [x] Añadir icono de edición junto al nombre de cada categoría propia y permitir corregir su nombre y descripción.
+- [x] Proteger la edición por `sellerId`, impedir categorías duplicadas y actualizar la lista después de guardar.
 - [ ] Comprimir y validar imágenes en el cliente y almacenarlas mediante el sistema de archivos existente, sin guardar base64 grande en MySQL.
 
 ### Carrito, checkout y delivery
