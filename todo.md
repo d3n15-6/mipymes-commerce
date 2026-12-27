@@ -247,6 +247,13 @@ El alcance actual se limita a supermercados, quioscos, bijouterie y otras tienda
 - [x] Refrescar la cola después de registrar el pago.
 - [ ] Probar pagos pendientes, pagos registrados y pedidos cancelados con datos reales o de prueba.
 
+### Fase 3: liberar la preparación únicamente con pago registrado
+
+- [x] Bloquear en el servidor la transición `confirmed → preparing` si el pedido mantiene el pago pendiente.
+- [x] Exigir `paymentStatus = paid` antes de liberar el pedido para preparación.
+- [x] Cubrir la regla con una prueba unitaria sin modificar el flujo de checkout.
+- [ ] Probar la transición con `DATABASE_URL` configurada y un pedido de prueba.
+
 El flujo de negocio conserva al marketplace fuera de la intermediación financiera: el comprador realiza el checkout, la tienda valida manualmente la transferencia o el pago acordado y recién después libera el pedido para preparación y despacho.
 
 - [ ] Crear un centro operativo separado del panel comercial del vendedor.

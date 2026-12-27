@@ -767,6 +767,13 @@ export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[
   refunded: [],
 };
 
+/** La tienda debe registrar el cobro antes de liberar un pedido para preparación. */
+export function assertPaymentAllowsPreparation(order: Pick<typeof orders.$inferSelect, "paymentStatus">) {
+  if (order.paymentStatus !== "paid") {
+    throw new Error("Registra y confirma el pago antes de pasar el pedido a preparación");
+  }
+}
+
 export async function createOrder(order: InsertOrder) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
@@ -1159,6 +1166,10 @@ export async function transitionOrderStatus(input: {
     }
     if (!ORDER_STATUS_TRANSITIONS[currentStatus].includes(input.nextStatus)) {
       throw new Error(`Transición no permitida: ${currentStatus} → ${input.nextStatus}`);
+    }
+
+    if (input.nextStatus === "preparing") {
+      assertPaymentAllowsPreparation(order);
     }
 
     if (input.nextStatus === "cancelled") {
