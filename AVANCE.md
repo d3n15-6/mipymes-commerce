@@ -490,3 +490,9 @@ Las siguientes fases continuarán con pagos, tareas, empleados, permisos y audit
 - [ ] Controlar disponibilidad y carga activa de repartidores para evitar asignaciones incompatibles.
 - [ ] Permitir revocar invitaciones, desactivar usuarios, expirar accesos y conservar la auditoría.
 - [ ] Mantener fuera de alcance la creación de pedidos por administradores hasta definir un flujo auditado en nombre del comprador.
+
+### Validación de la actualización de operaciones
+
+- [x] Integrar la revisión manual de pagos en el detalle operativo mediante `PaymentCollection`.
+- [x] Validar `pnpm check`, `pnpm build` y `git diff --check` sin errores de código.
+- [ ] Corregir la prueba heredada `server/store.test.ts`: actualmente usa `sellerId = 1`, pero ese perfil no existe en la base de datos compartida; no es un error del centro de operaciones.

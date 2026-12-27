@@ -267,6 +267,11 @@ El flujo de negocio conserva al marketplace fuera de la intermediación financie
 - [ ] Definir el flujo de baja, expiración de invitaciones, revocación de permisos y cierre de sesiones de empleados.
 - [ ] Evaluar la creación de pedidos por un administrador en nombre de un comprador únicamente como función futura auditada; no forma parte del flujo actual.
 
+### Validación y pendiente conocido
+
+- [x] Validar typecheck, build y diff del centro de operaciones con revisión manual de pagos.
+- [ ] Actualizar `server/store.test.ts` para no depender del vendedor fijo `sellerId = 1`, inexistente en la base de datos compartida; la prueba falla por datos de entorno, no por la funcionalidad publicada.
+
 ## Antes del lanzamiento (pendiente)
 
 Datos de EJEMPLO que hay que reemplazar por los reales:
