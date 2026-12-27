@@ -75,6 +75,14 @@
 - [x] Incorporar permisos administrativos por tienda con capacidades de ver y gestionar.
 - [x] Añadir migración no destructiva `0008_complete_arachne.sql`, pruebas administrativas y verificación del Preview.
 
+## Fase futura: Gestión de casos para superadministración
+
+- [ ] Definir el flujo de atención de reclamos y denuncias, con estados, prioridades, responsables y criterios de escalamiento.
+- [ ] Diseñar equipos/departamentos y permisos específicos por función antes de ampliar los roles administrativos actuales.
+- [ ] Diseñar las entidades para casos, asignaciones, notas/evidencias y su historial de auditoría, minimizando los datos sensibles almacenados.
+- [ ] Implementar una bandeja administrativa protegida para recibir, asignar, revisar y cerrar casos; las alertas de fraude o cumplimiento deben requerir revisión humana y no determinar culpabilidad automáticamente.
+- [ ] Revisar con asesoría legal y de cumplimiento el tratamiento, acceso y retención de información sobre denuncias sensibles antes de habilitar esos flujos.
+
 ## Próxima fase sugerida
 
 - [ ] Aplicar la misma matriz granular a cada procedimiento operativo de moderación y gestión de catálogo.
@@ -121,7 +129,10 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [x] Añadir importación CSV/TSV desde el dashboard del vendedor con mapeo de columnas, separadores, decimales y reporte de errores.
 - [x] Permitir actualización por código/SKU o nombre sin sobrescribir campos vacíos por accidente.
 - [x] Añadir movimientos de inventario idempotentes y validación atómica de stock durante checkout; quedan pendientes ajustes manuales y reservas separadas.
-- [ ] Añadir categorías administrables por vendedor o definir las categorías globales y sus permisos de uso.
+- [x] Administrar categorías propias por vendedor, manteniendo separadas las categorías globales del marketplace.
+- [x] Mostrar categorías globales y propias en el selector/filtro de productos del dashboard del vendedor.
+- [x] Añadir icono de edición junto al nombre de cada categoría propia y permitir corregir su nombre y descripción.
+- [x] Proteger la edición por `sellerId`, impedir categorías duplicadas y actualizar la lista después de guardar.
 - [ ] Comprimir y validar imágenes en el cliente y almacenarlas mediante el sistema de archivos existente, sin guardar base64 grande en MySQL.
 
 ### Carrito, checkout y delivery
@@ -217,7 +228,18 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 
 ## Fase futura: Centro de operaciones de tienda y empleados
 
-Esta fase queda planificada, sin implementación todavía. El flujo de negocio conserva al marketplace fuera de la intermediación financiera: el comprador realiza el checkout, la tienda valida manualmente la transferencia o el pago acordado y recién después libera el pedido para preparación y despacho.
+El alcance actual se limita a supermercados, quioscos, bijouterie y otras tiendas de productos. La operación gastronómica queda excluida por ahora y podrá diseñarse más adelante en un panel especializado, sin mezclar sus estados ni tareas con este centro de operaciones.
+
+### Fase 1: vista operativa inicial para tiendas
+
+- [x] Crear la ruta protegida `/seller-operations` separada del panel comercial.
+- [x] Mostrar pedidos en una cola visual por recepción, confirmados, preparación y despacho.
+- [x] Mostrar indicadores de pedidos activos, pagos pendientes, preparación y despacho.
+- [x] Permitir buscar por número de pedido, método de pago o dirección.
+- [x] Mantener la primera entrega en modo consulta, reutilizando los pedidos y estados existentes sin cambiar la lógica actual.
+- [ ] Probar la cola con datos reales o pedidos de prueba antes de incorporar acciones operativas.
+
+El flujo de negocio conserva al marketplace fuera de la intermediación financiera: el comprador realiza el checkout, la tienda valida manualmente la transferencia o el pago acordado y recién después libera el pedido para preparación y despacho.
 
 - [ ] Crear un centro operativo separado del panel comercial del vendedor.
 - [ ] Permitir que una tienda pequeña opere todo el flujo desde el administrador, sin obligar a crear empleados.
@@ -248,9 +270,25 @@ Datos de EJEMPLO que hay que reemplazar por los reales:
 
 Otros pendientes conocidos:
 
-- [ ] Dejar de devolver al navegador la clave privada de la pasarela (`payments.getConfig`) y guardarla cifrada.
+- [x] Dejar de devolver al navegador la clave privada de la pasarela (`payments.getConfig`) y guardarla cifrada (AES-256-GCM).
+- [ ] Definir `PAYMENT_ENCRYPTION_KEY` (una frase larga y secreta) en las variables de entorno; si falta, se usa `JWT_SECRET`. Si esa clave cambia, hay que volver a cargar las claves de pasarela.
 - [ ] Paginar el catálogo y la lista de productos (hoy se cargan todos juntos).
 - [ ] Conectar el buscador del encabezado con el catálogo.
 - [ ] Ignorar `backups/` en `.gitignore` y no subir respaldos al repositorio.
 - [ ] Dejar el repositorio de GitHub en privado.
 - [ ] Descartar la rama `vendedor`, ya absorbida por `categorias-clientes`.
+
+## Fase futura: Sistema de anuncios dentro del marketplace
+
+- [ ] Crear campañas de anuncios para productos y tiendas desde el dashboard del vendedor.
+- [ ] Configurar creatividad del anuncio: imagen, título, descripción y enlace.
+- [ ] Definir formatos y ubicaciones: inicio, catálogo, categoría, búsqueda, producto y tienda.
+- [ ] Configurar fechas, presupuesto máximo y estado de la campaña.
+- [ ] Implementar flujo `Borrador → Pendiente de revisión → Aprobado → Activo → Finalizado`.
+- [ ] Crear revisión administrativa con opciones de aprobar, rechazar, pausar y reactivar.
+- [ ] Identificar todos los anuncios como `Patrocinado` o `Publicidad`.
+- [ ] Pausar automáticamente por presupuesto agotado, vencimiento, falta de stock o bloqueo de la tienda.
+- [ ] Medir impresiones, clics, vistas, agregados al carrito, compras y conversión.
+- [ ] Mostrar reportes de gasto y rendimiento al vendedor y métricas globales al administrador.
+- [ ] Comenzar con presupuesto fijo por período y dejar CPC, CPM y subastas para una evaluación posterior.
+- [ ] Diseñar tablas, permisos, atribución de ventas y conexión con pagos antes de programar la funcionalidad.

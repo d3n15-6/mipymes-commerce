@@ -1,7 +1,8 @@
-import { eq, and, gte, inArray, or, sql } from "drizzle-orm";
+import { eq, and, gte, inArray, or, sql, getTableColumns } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, sellerCustomers, InsertSellerCustomer, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, inventoryReservations, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions, deliveryDrivers, InsertDeliveryDriver, shippingCarriers, InsertShippingCarrier, deliveryAssignments } from "../drizzle/schema";
 import { ENV } from './_core/env';
+import { decryptSecret, encryptSecret, isEncryptedSecret } from "./_core/secrets";
 import { DEFAULT_PAYMENT_METHODS, PAYMENT_METHODS, parsePaymentMethods } from "../shared/payments";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -151,6 +152,58 @@ export async function getCategories() {
   return await db.select().from(categories).where(sql`${categories.sellerId} IS NULL`);
 }
 
+export async function getGlobalCategoriesForAdmin() {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select({
+    id: categories.id,
+    name: categories.name,
+    description: categories.description,
+    icon: categories.icon,
+    createdAt: categories.createdAt,
+    productCount: sql<number>`COUNT(${products.id})`,
+  }).from(categories)
+    .leftJoin(products, eq(products.categoryId, categories.id))
+    .where(sql`${categories.sellerId} IS NULL`)
+    .groupBy(categories.id, categories.name, categories.description, categories.icon, categories.createdAt)
+    .orderBy(categories.name);
+}
+
+export async function createGlobalCategory(data: Pick<InsertCategory, "name" | "description" | "icon">) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const name = data.name.trim();
+  const existing = await db.select({ id: categories.id }).from(categories)
+    .where(and(sql`${categories.sellerId} IS NULL`, sql`LOWER(${categories.name}) = LOWER(${name})`)).limit(1);
+  if (existing.length > 0) throw new Error("Ya existe una categoría global con ese nombre");
+  const result = await db.insert(categories).values({ sellerId: null, name, description: data.description?.trim() || null, icon: data.icon?.trim() || null });
+  return { id: result[0].insertId, name };
+}
+
+export async function updateGlobalCategory(categoryId: number, data: Pick<InsertCategory, "name" | "description" | "icon">) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const name = data.name.trim();
+  const [category] = await db.select({ id: categories.id }).from(categories)
+    .where(and(eq(categories.id, categoryId), sql`${categories.sellerId} IS NULL`)).limit(1);
+  if (!category) throw new Error("Categoría global no encontrada");
+  const duplicate = await db.select({ id: categories.id }).from(categories)
+    .where(and(sql`${categories.sellerId} IS NULL`, sql`${categories.id} <> ${categoryId}`, sql`LOWER(${categories.name}) = LOWER(${name})`)).limit(1);
+  if (duplicate.length > 0) throw new Error("Ya existe una categoría global con ese nombre");
+  await db.update(categories).set({ name, description: data.description?.trim() || null, icon: data.icon?.trim() || null }).where(eq(categories.id, categoryId));
+  return { success: true };
+}
+
+export async function deleteGlobalCategory(categoryId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [usage] = await db.select({ count: sql<number>`COUNT(*)` }).from(products).where(eq(products.categoryId, categoryId));
+  if (Number(usage?.count || 0) > 0) throw new Error("No puedes eliminar una categoría que tiene productos asociados");
+  const result = await db.delete(categories).where(and(eq(categories.id, categoryId), sql`${categories.sellerId} IS NULL`));
+  if (!result[0].affectedRows) throw new Error("Categoría global no encontrada");
+  return { success: true };
+}
+
 /** Una tienda solo puede usar las categorías generales o las suyas. */
 export async function assertCategoryAvailable(categoryId: number, sellerId: number) {
   const db = await getDb();
@@ -174,6 +227,21 @@ export async function createSellerCategory(sellerId: number, data: Pick<InsertCa
   if (existing.length > 0) throw new Error("Ya tienes una categoría con ese nombre");
   const result = await db.insert(categories).values({ sellerId, name, description: data.description?.trim() || null, icon: data.icon?.trim() || null });
   return { id: result[0].insertId, name };
+}
+
+export async function updateSellerCategory(sellerId: number, categoryId: number, data: Pick<InsertCategory, "name" | "description" | "icon">) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const name = data.name.trim();
+  const [category] = await db.select({ id: categories.id }).from(categories)
+    .where(and(eq(categories.id, categoryId), eq(categories.sellerId, sellerId))).limit(1);
+  if (!category) throw new Error("La categoría no existe o no pertenece a tu tienda");
+  const duplicate = await db.select({ id: categories.id }).from(categories)
+    .where(and(eq(categories.sellerId, sellerId), sql`${categories.id} <> ${categoryId}`, sql`LOWER(${categories.name}) = LOWER(${name})`)).limit(1);
+  if (duplicate.length > 0) throw new Error("Ya tienes una categoría con ese nombre");
+  await db.update(categories).set({ name, description: data.description?.trim() || null, icon: data.icon?.trim() || null })
+    .where(and(eq(categories.id, categoryId), eq(categories.sellerId, sellerId)));
+  return { success: true };
 }
 
 export type SellerCustomerInput = Pick<InsertSellerCustomer, "name" | "email" | "phone" | "address" | "city" | "notes">;
@@ -259,10 +327,20 @@ export async function getAllProductsBySeller(sellerId: number) {
   return await db.select().from(products).where(eq(products.sellerId, sellerId));
 }
 
+/** Productos activos de una tienda con el nombre de su categoría, para mostrar filtros legibles. */
+async function getStoreProductsWithCategory(sellerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select({ ...getTableColumns(products), categoryName: categories.name })
+    .from(products)
+    .leftJoin(categories, eq(categories.id, products.categoryId))
+    .where(and(eq(products.sellerId, sellerId), eq(products.isActive, 1)));
+}
+
 export async function getPublicSellerStore(sellerId: number) {
   const [profile, sellerProducts] = await Promise.all([
     getSellerProfile(sellerId),
-    getProductsBySeller(sellerId),
+    getStoreProductsWithCategory(sellerId),
   ]);
 
   if (!profile || profile.isBlocked === 1) return undefined;
@@ -631,16 +709,47 @@ export async function getPaymentConfig(sellerId: number) {
   return result.length > 0 ? result[0] : null;
 }
 
+/** Lo único de la pasarela que puede salir al navegador: la clave privada nunca se devuelve. */
+export async function getPaymentConfigView(sellerId: number) {
+  const config = await getPaymentConfig(sellerId);
+  if (!config) return null;
+  return { gateway: config.gateway, publicKey: config.publicKey, hasPrivateKey: Boolean(config.privateKey), isActive: config.isActive, updatedAt: config.updatedAt };
+}
+
+/** Solo para uso interno del servidor (por ejemplo, al crear un cobro en la pasarela). */
+export async function getGatewayPrivateKey(sellerId: number) {
+  const config = await getPaymentConfig(sellerId);
+  return config?.privateKey ? decryptSecret(config.privateKey) : null;
+}
+
 export async function createPaymentConfig(sellerId: number, config: Omit<InsertPaymentGatewayConfig, 'sellerId'>) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  await db.insert(paymentGatewayConfigs).values({ ...config, sellerId } as InsertPaymentGatewayConfig);
+  await db.insert(paymentGatewayConfigs).values({ ...config, privateKey: encryptSecret(config.privateKey), sellerId } as InsertPaymentGatewayConfig);
 }
 
 export async function updatePaymentConfig(sellerId: number, config: Partial<Omit<InsertPaymentGatewayConfig, 'sellerId'>>) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  await db.update(paymentGatewayConfigs).set(config as any).where(eq(paymentGatewayConfigs.sellerId, sellerId));
+  const { privateKey, ...rest } = config;
+  // Una clave vacía significa "conservar la actual".
+  const values = privateKey ? { ...rest, privateKey: encryptSecret(privateKey) } : rest;
+  await db.update(paymentGatewayConfigs).set(values as any).where(eq(paymentGatewayConfigs.sellerId, sellerId));
+}
+
+/** Cifra las claves que quedaron guardadas en texto plano. Es seguro repetirla: solo toca las que aún no están cifradas. */
+export async function encryptLegacyGatewayKeys() {
+  const db = await getDb();
+  if (!db) return 0;
+  const rows = await db.select({ id: paymentGatewayConfigs.id, privateKey: paymentGatewayConfigs.privateKey }).from(paymentGatewayConfigs);
+  let changed = 0;
+  for (const row of rows) {
+    if (!row.privateKey || isEncryptedSecret(row.privateKey)) continue;
+    const result = await db.update(paymentGatewayConfigs).set({ privateKey: encryptSecret(row.privateKey) })
+      .where(and(eq(paymentGatewayConfigs.id, row.id), eq(paymentGatewayConfigs.privateKey, row.privateKey)));
+    changed += result[0].affectedRows;
+  }
+  return changed;
 }
 
 // Orders queries

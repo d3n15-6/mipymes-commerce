@@ -40,4 +40,16 @@ describe.skipIf(!process.env.DATABASE_URL)("categorías propias y clientes del v
     const buyer = await make("cf", "buyer");
     await expect(buyer.api.customers.list()).rejects.toThrow();
   });
+
+  it("la tienda pública entrega el nombre de la categoría de cada producto", async () => {
+    const seller = await shop("cg");
+    const { id } = await seller.api.products.createCategory({ name: `Dulces ${run}` });
+    await seller.api.products.create({ ...productInput(1), name: "Con categoría general" });
+    await seller.api.products.create({ ...productInput(id), name: "Con categoría propia" });
+    const store = await appRouter.createCaller({ user: null, req: {} as any, res: {} as any }).stores.getById({ sellerId: seller.user.id });
+    const names = Object.fromEntries(store!.products.map(product => [product.name, product.categoryName]));
+    expect(names["Con categoría propia"]).toBe(`Dulces ${run}`);
+    expect(names["Con categoría general"]).toBeTruthy();
+    expect(Object.values(names).some(name => /^Categoría \d+$/.test(String(name)))).toBe(false);
+  });
 });
