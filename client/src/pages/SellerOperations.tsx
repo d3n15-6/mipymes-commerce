@@ -6,8 +6,10 @@ import Footer from "@/components/Footer";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import PaymentCollection from "@/components/PaymentCollection";
 
 type Order = {
   id: number;
@@ -16,6 +18,10 @@ type Order = {
   status: string | null;
   paymentStatus: string | null;
   paymentMethod: string | null;
+  cashTendered: number | null;
+  paidMethod: string | null;
+  paymentReference: string | null;
+  paidAt: Date | string | null;
   deliveryAddress: string | null;
 };
 
@@ -49,9 +55,12 @@ export default function SellerOperations() {
   const { user, loading: authLoading } = useAuth();
   const enabled = user?.role === "seller";
   const ordersQuery = trpc.orders.getBySeller.useQuery(undefined, { enabled });
+  const utils = trpc.useUtils();
   const [search, setSearch] = useState("");
+  const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
 
   const orders = (ordersQuery.data ?? []) as Order[];
+  const detailQuery = trpc.orders.getDetails.useQuery({ orderId: selectedOrderId ?? 0 }, { enabled: enabled && selectedOrderId !== null });
   const filteredOrders = useMemo(() => {
     const needle = search.trim().toLowerCase();
     if (!needle) return orders;
@@ -83,9 +92,11 @@ export default function SellerOperations() {
 
     <Card>
       <CardHeader><CardTitle>Cola operativa</CardTitle><CardDescription>Los pedidos permanecen agrupados por su estado actual. La confirmación de pago todavía se realiza desde el detalle del pedido.</CardDescription><div className="relative max-w-md"><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><Input className="pl-9" placeholder="Buscar por pedido, pago o dirección" value={search} onChange={event => setSearch(event.target.value)} /></div></CardHeader>
-      <CardContent><div className="grid gap-5 xl:grid-cols-4">{lanes.map(lane => { const LaneIcon = lane.icon; const laneOrders = filteredOrders.filter(order => order.status === lane.key); return <section key={lane.key} className="min-h-56 rounded-xl border bg-slate-50 p-3"><div className="mb-3 flex items-start justify-between gap-2"><div><h2 className="flex items-center gap-2 font-semibold"><LaneIcon className="h-4 w-4 text-slate-600" />{lane.title}</h2><p className="mt-1 text-xs text-slate-500">{lane.description}</p></div><span className="rounded-full bg-white px-2 py-1 text-xs font-semibold text-slate-600">{laneOrders.length}</span></div>{laneOrders.length === 0 ? <p className="rounded-lg border border-dashed bg-white p-4 text-center text-sm text-slate-500">Sin pedidos en esta etapa.</p> : <div className="space-y-3">{laneOrders.map(order => <article key={order.id} className="rounded-lg border bg-white p-3 shadow-sm"><div className="flex items-start justify-between gap-2"><div><p className="font-semibold">Pedido #{order.id}</p><p className="text-xs text-slate-500">{new Date(order.createdAt).toLocaleString("es-PY")}</p></div><p className="font-semibold">{money(order.totalAmount)}</p></div><div className="mt-3 flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-slate-100 px-2 py-1 text-slate-700">{statusLabel[order.status ?? ""] ?? "Sin estado"}</span><span className={`rounded-full px-2 py-1 ${(order.paymentStatus ?? "pending") === "paid" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{paymentLabel[order.paymentStatus ?? "pending"] ?? "Pago pendiente"}</span></div><p className="mt-3 truncate text-sm text-slate-600">{order.deliveryAddress || "Sin dirección de entrega"}</p><Link href="/seller-dashboard"><a className="mt-3 inline-flex items-center text-sm font-medium text-emerald-700 hover:text-emerald-800"><Eye className="mr-1 h-4 w-4" />Abrir gestión del pedido</a></Link></article>)}</div>}</section>; })}</div></CardContent>
+      <CardContent><div className="grid gap-5 xl:grid-cols-4">{lanes.map(lane => { const LaneIcon = lane.icon; const laneOrders = filteredOrders.filter(order => order.status === lane.key); return <section key={lane.key} className="min-h-56 rounded-xl border bg-slate-50 p-3"><div className="mb-3 flex items-start justify-between gap-2"><div><h2 className="flex items-center gap-2 font-semibold"><LaneIcon className="h-4 w-4 text-slate-600" />{lane.title}</h2><p className="mt-1 text-xs text-slate-500">{lane.description}</p></div><span className="rounded-full bg-white px-2 py-1 text-xs font-semibold text-slate-600">{laneOrders.length}</span></div>{laneOrders.length === 0 ? <p className="rounded-lg border border-dashed bg-white p-4 text-center text-sm text-slate-500">Sin pedidos en esta etapa.</p> : <div className="space-y-3">{laneOrders.map(order => <article key={order.id} className="rounded-lg border bg-white p-3 shadow-sm"><div className="flex items-start justify-between gap-2"><div><p className="font-semibold">Pedido #{order.id}</p><p className="text-xs text-slate-500">{new Date(order.createdAt).toLocaleString("es-PY")}</p></div><p className="font-semibold">{money(order.totalAmount)}</p></div><div className="mt-3 flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-slate-100 px-2 py-1 text-slate-700">{statusLabel[order.status ?? ""] ?? "Sin estado"}</span><span className={`rounded-full px-2 py-1 ${(order.paymentStatus ?? "pending") === "paid" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{paymentLabel[order.paymentStatus ?? "pending"] ?? "Pago pendiente"}</span></div><p className="mt-3 truncate text-sm text-slate-600">{order.deliveryAddress || "Sin dirección de entrega"}</p><Button variant="link" className="mt-2 h-auto px-0 text-emerald-700" onClick={() => setSelectedOrderId(order.id)}><Eye className="mr-1 h-4 w-4" />Ver detalle y pago</Button></article>)}</div>}</section>; })}</div></CardContent>
     </Card>
+    <Dialog open={selectedOrderId !== null} onOpenChange={open => !open && setSelectedOrderId(null)}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Operación del pedido {selectedOrderId ? `#${selectedOrderId}` : ""}</DialogTitle><DialogDescription>Revisa la información del pedido y registra el cobro acordado con la tienda.</DialogDescription></DialogHeader>{detailQuery.isLoading ? <Loader2 className="mx-auto my-8 h-6 w-6 animate-spin" /> : detailQuery.isError || !detailQuery.data ? <p className="rounded-lg bg-red-50 p-4 text-red-700">No se pudo cargar el detalle del pedido.</p> : <div className="space-y-5"><div className="grid gap-3 rounded-lg bg-slate-50 p-4 sm:grid-cols-2"><Info label="Estado" value={statusLabel[detailQuery.data.order.status ?? ""] ?? "Sin estado"} /><Info label="Dirección" value={detailQuery.data.order.deliveryAddress || "Sin dirección"} /><Info label="Método elegido" value={detailQuery.data.order.paymentMethod || "Sin método"} /><Info label="Total" value={money(detailQuery.data.order.totalAmount)} /></div><PaymentCollection order={detailQuery.data.order} onDone={() => { utils.orders.getBySeller.invalidate(); detailQuery.refetch(); }} /><div><h3 className="mb-2 font-semibold">Productos</h3><div className="divide-y rounded-lg border">{detailQuery.data.items.map(item => <div key={item.id} className="flex justify-between gap-3 p-3 text-sm"><span>{item.quantity} × {item.productName || `Producto #${item.productId}`}</span><span className="font-medium">{money(item.quantity * item.priceAtPurchase)}</span></div>)}</div></div></div>}</DialogContent></Dialog>
   </main><Footer /></div>;
 }
 
 function Metric({ title, value, detail }: { title: string; value: number; detail: string }) { return <Card><CardContent className="pt-5"><p className="text-sm text-slate-600">{title}</p><p className="mt-2 text-3xl font-bold">{value}</p><p className="mt-1 text-xs text-slate-500">{detail}</p></CardContent></Card>; }
+function Info({ label, value }: { label: string; value: string }) { return <div><p className="text-xs text-slate-500">{label}</p><p className="mt-1 break-words text-sm font-medium">{value}</p></div>; }
