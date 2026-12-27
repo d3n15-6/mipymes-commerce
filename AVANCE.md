@@ -474,6 +474,13 @@ El alcance actual se limita a supermercados, quioscos, bijouterie y otras tienda
 - [x] Actualizar la cola después de registrar el cobro.
 - [ ] Probar con pedidos reales o de prueba los casos de pago pendiente, pago registrado y pedido cancelado.
 
+### Fase 3: liberar la preparación únicamente con pago registrado
+
+- [x] Validar en el servidor que un pedido solo pase de `confirmed` a `preparing` con `paymentStatus = paid`.
+- [x] Mantener la validación fuera de la interfaz para impedir el bypass desde otros clientes.
+- [x] Agregar prueba unitaria para pagos pendientes y pagos registrados.
+- [ ] Probar la transición completa con una base de datos configurada y un pedido real o de prueba.
+
 Las siguientes fases continuarán con pagos, tareas, empleados, permisos y auditoría.
 
 - [ ] Mantener el flujo actual: comprador realiza checkout, la tienda valida manualmente el pago y luego libera el pedido.

@@ -11,6 +11,13 @@ describe("formas de pago", () => {
   });
 });
 
+describe("liberación operativa", () => {
+  it("solo permite preparar cuando el pago está registrado", () => {
+    expect(() => db.assertPaymentAllowsPreparation({ paymentStatus: "pending" })).toThrow("Registra y confirma el pago");
+    expect(() => db.assertPaymentAllowsPreparation({ paymentStatus: "paid" })).not.toThrow();
+  });
+});
+
 describe.skipIf(!process.env.DATABASE_URL)("pedido por tienda y cobro", () => {
   const run = Date.now();
   const make = async (name: string, role: "buyer" | "seller") => {
