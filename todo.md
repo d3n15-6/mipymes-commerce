@@ -239,6 +239,14 @@ El alcance actual se limita a supermercados, quioscos, bijouterie y otras tienda
 - [x] Mantener la primera entrega en modo consulta, reutilizando los pedidos y estados existentes sin cambiar la lógica actual.
 - [ ] Probar la cola con datos reales o pedidos de prueba antes de incorporar acciones operativas.
 
+### Fase 2: revisión del pedido y validación manual del pago
+
+- [x] Abrir el detalle operativo desde cada tarjeta de la cola.
+- [x] Mostrar información básica y productos del pedido para su revisión.
+- [x] Reutilizar el componente de cobro existente para registrar efectivo, transferencia o POS.
+- [x] Refrescar la cola después de registrar el pago.
+- [ ] Probar pagos pendientes, pagos registrados y pedidos cancelados con datos reales o de prueba.
+
 El flujo de negocio conserva al marketplace fuera de la intermediación financiera: el comprador realiza el checkout, la tienda valida manualmente la transferencia o el pago acordado y recién después libera el pedido para preparación y despacho.
 
 - [ ] Crear un centro operativo separado del panel comercial del vendedor.

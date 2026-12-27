@@ -466,6 +466,14 @@ El alcance actual se limita a supermercados, quioscos, bijouterie y otras tienda
 - [x] Mantener esta primera entrega en modo consulta, sin crear empleados ni alterar transiciones existentes.
 - [ ] Validar visualmente la cola con pedidos reales o de prueba antes de agregar acciones operativas.
 
+### Fase 2: revisión del pedido y validación manual del pago
+
+- [x] Abrir el detalle operativo de un pedido desde la cola.
+- [x] Mostrar estado, dirección, método elegido, total y productos del pedido.
+- [x] Reutilizar `PaymentCollection` para registrar efectivo, transferencia o POS sin duplicar la lógica existente.
+- [x] Actualizar la cola después de registrar el cobro.
+- [ ] Probar con pedidos reales o de prueba los casos de pago pendiente, pago registrado y pedido cancelado.
+
 Las siguientes fases continuarán con pagos, tareas, empleados, permisos y auditoría.
 
 - [ ] Mantener el flujo actual: comprador realiza checkout, la tienda valida manualmente el pago y luego libera el pedido.
