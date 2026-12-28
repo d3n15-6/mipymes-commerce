@@ -5,7 +5,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
-import { PAYMENT_METHODS, PAYMENT_METHOD_INFO, type PaymentMethod } from "@shared/payments";
+import { PAYMENT_METHOD_INFO, type PaymentMethod } from "@shared/payments";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { formatGs } from "@/components/ProductCard";
@@ -41,7 +41,7 @@ export default function Checkout() {
   const checkout = trpc.orders.checkout.useMutation();
   const attemptKey = useRef(crypto.randomUUID());
   const [form, setForm] = useState({ address: "", city: "", phone: "", notes: "" });
-  const [method, setMethod] = useState<PaymentMethod | "">("");
+  const [payments, setPayments] = useState<Record<number, PaymentMethod | "">>({});
   const [cash, setCash] = useState<Record<number, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -55,6 +55,22 @@ export default function Checkout() {
     }));
   }, [profile]);
 
+  useEffect(() => {
+    if (groups.length === 0) return;
+    setPayments(current => {
+      const next = { ...current };
+      let changed = false;
+      for (const group of groups) {
+        const currentMethod = next[group.sellerId];
+        if (!currentMethod || !group.paymentMethods.includes(currentMethod)) {
+          next[group.sellerId] = group.paymentMethods[0] ?? "";
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [groups]);
+
   if (loading || (user && isLoading)) return <Message title="Cargando..." text="" />;
   if (!user) return <Message title="Inicia sesión para continuar" text="Necesitas una cuenta para completar tu compra." action={<Button onClick={() => startLogin()}>Iniciar sesión</Button>} />;
   if (user.role === "admin") return <Message title="La cuenta administradora no puede comprar" text="Usa una cuenta de comprador." />;
@@ -62,19 +78,20 @@ export default function Checkout() {
   if (user.role !== "buyer") return <Message title="Completa tu perfil de comprador" text="Antes de hacer un pedido necesitamos tus datos de comprador." action={<Link href="/register"><a><Button>Completar perfil</Button></a></Link>} />;
   if (groups.length === 0) return <Message title="Tu carrito está vacío" text="Agrega productos para hacer un pedido." action={<Link href="/catalog"><a><Button>Ver catálogo</Button></a></Link>} />;
 
-  // Solo se ofrecen las formas de pago que aceptan todas las tiendas del carrito.
-  const common = PAYMENT_METHODS.filter(item => groups.every(group => group.paymentMethods.includes(item)));
-  const selected = method && common.includes(method) ? method : common[0] ?? "";
+  const selectedFor = (sellerId: number): PaymentMethod | "" => payments[sellerId] ?? "";
+  const hasMissingPayment = groups.some(group => group.paymentMethods.length === 0 || !selectedFor(group.sellerId));
   const grandTotal = groups.reduce((sum, group) => sum + group.total, 0);
-  const blocked = groups.some(group => group.problems.length > 0);
+  const blocked = groups.some(group => group.problems.length > 0) || hasMissingPayment;
 
   const validate = () => {
     const next: Record<string, string> = {};
     if (form.address.trim().length < 5) next.address = "Indica la dirección de entrega";
     if (!form.city.trim()) next.city = "Indica la ciudad";
     if (!isParaguayanMobile(form.phone)) next.phone = "Teléfono inválido. Ejemplo: 0981 123 456";
-    if (selected === "efectivo") {
-      for (const group of groups) {
+    for (const group of groups) {
+      const method = selectedFor(group.sellerId);
+      if (!method) next[`payment${group.sellerId}`] = "Selecciona una forma de pago";
+      if (method === "efectivo") {
         const amount = Number(cash[group.sellerId]);
         if (cash[group.sellerId] && (!Number.isFinite(amount) || amount < group.total)) next[`cash${group.sellerId}`] = `Debe cubrir ${formatGs(group.total)}`;
       }
@@ -84,18 +101,16 @@ export default function Checkout() {
   };
 
   const confirm = async () => {
-    if (!selected) return toast.error("Elige cómo vas a pagar");
+    if (hasMissingPayment) return toast.error("Selecciona una forma de pago válida para cada tienda");
     if (!validate()) return toast.error("Revisa los datos del pedido");
     try {
       const result = await checkout.mutateAsync({
         attemptKey: attemptKey.current,
         deliveryAddress: `${form.address.trim()}, ${form.city.trim()}`,
         phone: form.phone.trim(),
-        paymentMethod: selected,
+        payments: groups.map(group => ({ sellerId: group.sellerId, method: selectedFor(group.sellerId) as PaymentMethod })),
         notes: form.notes.trim() || undefined,
-        cashTendered: selected === "efectivo"
-          ? groups.filter(group => Number(cash[group.sellerId]) > 0).map(group => ({ sellerId: group.sellerId, amount: Math.round(Number(cash[group.sellerId])) }))
-          : undefined,
+        cashTendered: groups.filter(group => selectedFor(group.sellerId) === "efectivo" && Number(cash[group.sellerId]) > 0).map(group => ({ sellerId: group.sellerId, amount: Math.round(Number(cash[group.sellerId])) })),
       });
       await Promise.all([utils.orders.checkoutPreview.invalidate(), utils.cart.getItems.invalidate(), utils.orders.getByBuyer.invalidate()]);
       result.failed.forEach(item => toast.error(`${item.sellerName}: ${item.message}`));
@@ -110,13 +125,14 @@ export default function Checkout() {
   };
 
   const setField = (key: keyof typeof form, value: string) => { setForm(prev => ({ ...prev, [key]: value })); setErrors(prev => ({ ...prev, [key]: "" })); };
+  const selectPayment = (sellerId: number, method: PaymentMethod) => { setPayments(prev => ({ ...prev, [sellerId]: method })); setErrors(prev => ({ ...prev, [`payment${sellerId}`]: "" })); };
 
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
       <main className="max-w-5xl mx-auto px-4 py-10">
         <h1 className="text-3xl font-bold mb-1">Confirmar pedido</h1>
-        <p className="text-slate-600 mb-8">Pagas al recibir. Se crea un pedido por cada tienda.</p>
+        <p className="text-slate-600 mb-8">Elige la forma de pago que configuró cada tienda. Se crea un pedido por cada una.</p>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-6">
             <Card>
@@ -132,33 +148,23 @@ export default function Checkout() {
             </Card>
 
             <Card>
-              <CardHeader><CardTitle>Forma de pago</CardTitle><CardDescription>Se paga contra entrega. Si al llegar prefieres otra forma, la tienda puede cobrarte de otra manera.</CardDescription></CardHeader>
-              <CardContent className="space-y-3">
-                {common.length === 0 ? (
-                  <p className="text-sm text-red-600">Las tiendas de tu carrito no comparten una forma de pago. Haz pedidos por separado.</p>
-                ) : common.map(item => (
-                  <label key={item} className={`flex gap-3 rounded-lg border p-3 cursor-pointer ${selected === item ? "border-blue-600 bg-blue-50" : ""}`}>
-                    <input type="radio" name="payment" className="mt-1" checked={selected === item} onChange={() => setMethod(item)} />
-                    <span><span className="font-semibold">{PAYMENT_METHOD_INFO[item].label}</span><span className="block text-sm text-slate-600">{PAYMENT_METHOD_INFO[item].help}</span></span>
-                  </label>
-                ))}
-                {selected === "transferencia" && groups.some(group => group.paymentAlias) && (
-                  <div className="rounded-lg bg-slate-100 p-3 text-sm space-y-1">
-                    <p className="font-semibold">Datos para transferir</p>
-                    {groups.map(group => <p key={group.sellerId}>{group.sellerName}: <strong>{group.paymentAlias || "consulta a la tienda"}</strong></p>)}
-                  </div>
-                )}
-                {selected === "efectivo" && (
-                  <div className="space-y-3">
-                    {groups.map(group => (
-                      <div key={group.sellerId} className="space-y-1">
-                        <Label htmlFor={`cash${group.sellerId}`}>¿Con cuánto pagarás en {group.sellerName}? (opcional)</Label>
-                        <Input id={`cash${group.sellerId}`} inputMode="numeric" placeholder={`Mínimo ${formatGs(group.total)}`} value={cash[group.sellerId] ?? ""} onChange={e => { setCash(prev => ({ ...prev, [group.sellerId]: e.target.value.replace(/\D/g, "") })); setErrors(prev => ({ ...prev, [`cash${group.sellerId}`]: "" })); }} />
-                        {errors[`cash${group.sellerId}`] && <p className="text-xs text-red-600">{errors[`cash${group.sellerId}`]}</p>}
-                      </div>
-                    ))}
-                  </div>
-                )}
+              <CardHeader><CardTitle>Forma de pago por tienda</CardTitle><CardDescription>Cada tienda recibe la selección que configuró para sus pedidos.</CardDescription></CardHeader>
+              <CardContent className="space-y-5">
+                {groups.map(group => {
+                  const selected = selectedFor(group.sellerId);
+                  return <div key={group.sellerId} className="rounded-lg border p-4 space-y-3">
+                    <div><p className="font-semibold">{group.sellerName}</p><p className="text-sm text-slate-500">Total de esta tienda: {formatGs(group.total)}</p></div>
+                    {group.paymentMethods.length === 0 ? <p className="text-sm text-red-600">Esta tienda no configuró ninguna forma de pago válida. No puedes confirmar el pedido.</p> : <div className="space-y-2">{group.paymentMethods.map(item => (
+                      <label key={item} className={`flex gap-3 rounded-lg border p-3 cursor-pointer ${selected === item ? "border-blue-600 bg-blue-50" : ""}`}>
+                        <input type="radio" name={`payment-${group.sellerId}`} className="mt-1" checked={selected === item} onChange={() => selectPayment(group.sellerId, item)} />
+                        <span><span className="font-semibold">{PAYMENT_METHOD_INFO[item].label}</span><span className="block text-sm text-slate-600">{PAYMENT_METHOD_INFO[item].help}</span></span>
+                      </label>
+                    ))}</div>}
+                    {selected === "transferencia" && <div className="rounded-lg bg-slate-100 p-3 text-sm"><p className="font-semibold">Alias para transferir</p><p>{group.paymentAlias || "Consulta el alias con la tienda"}</p></div>}
+                    {selected === "efectivo" && <div className="space-y-1"><Label htmlFor={`cash${group.sellerId}`}>¿Con cuánto pagarás? (opcional)</Label><Input id={`cash${group.sellerId}`} inputMode="numeric" placeholder={`Mínimo ${formatGs(group.total)}`} value={cash[group.sellerId] ?? ""} onChange={e => { setCash(prev => ({ ...prev, [group.sellerId]: e.target.value.replace(/\D/g, "") })); setErrors(prev => ({ ...prev, [`cash${group.sellerId}`]: "" })); }} />{errors[`cash${group.sellerId}`] && <p className="text-xs text-red-600">{errors[`cash${group.sellerId}`]}</p>}</div>}
+                    {errors[`payment${group.sellerId}`] && <p className="text-xs text-red-600">{errors[`payment${group.sellerId}`]}</p>}
+                  </div>;
+                })}
               </CardContent>
             </Card>
           </div>
@@ -177,10 +183,11 @@ export default function Checkout() {
                   </div>
                 ))}
                 <p className="flex justify-between text-lg font-bold"><span>Total a pagar</span><span className="text-blue-600">{formatGs(grandTotal)}</span></p>
-                <Button className="w-full" size="lg" disabled={checkout.isPending || blocked || !selected} onClick={confirm}>
+                <Button className="w-full" size="lg" disabled={checkout.isPending || blocked} onClick={confirm}>
                   {checkout.isPending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Enviando...</> : "Confirmar pedido"}
                 </Button>
-                {blocked && <p className="text-xs text-red-600 text-center">Corrige tu carrito antes de continuar.</p>}
+                {hasMissingPayment && <p className="text-xs text-red-600 text-center">Cada tienda debe tener al menos una forma de pago válida seleccionada.</p>}
+                {groups.some(group => group.problems.length > 0) && <p className="text-xs text-red-600 text-center">Corrige tu carrito antes de continuar.</p>}
                 <Link href="/cart"><a className="block text-center text-sm text-blue-600">Volver al carrito</a></Link>
               </CardContent>
             </Card>
