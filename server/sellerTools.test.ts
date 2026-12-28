@@ -52,4 +52,32 @@ describe.skipIf(!process.env.DATABASE_URL)("categorías propias y clientes del v
     expect(names["Con categoría general"]).toBeTruthy();
     expect(Object.values(names).some(name => /^Categoría \d+$/.test(String(name)))).toBe(false);
   });
+
+  it("edita la categoría, conserva la eliminación lógica y permite reactivar el producto", async () => {
+    const seller = await shop("ch");
+    const { id: ownCategory } = await seller.api.products.createCategory({ name: `Catálogo ${run}` });
+    await seller.api.products.create({ ...productInput(1), name: `Producto editable ${run}` });
+    const product = (await seller.api.products.getMine()).find(item => item.name === `Producto editable ${run}`)!;
+
+    await seller.api.products.update({ id: product.id, categoryId: ownCategory });
+    expect((await seller.api.products.getMine()).find(item => item.id === product.id)?.categoryId).toBe(ownCategory);
+
+    await seller.api.products.delete({ id: product.id });
+    expect((await seller.api.products.getMine()).find(item => item.id === product.id)?.isActive).toBe(0);
+    expect((await appRouter.createCaller({ user: null, req: {} as any, res: {} as any }).products.list()).some(item => item.id === product.id)).toBe(false);
+
+    await seller.api.products.update({ id: product.id, isActive: true });
+    expect((await seller.api.products.getMine()).find(item => item.id === product.id)?.isActive).toBe(1);
+  });
+
+  it("impide editar un producto de otra tienda o asignarle una categoría ajena", async () => {
+    const seller = await shop("ci");
+    const otherSeller = await shop("cj");
+    const { id: ownCategory } = await seller.api.products.createCategory({ name: `Privada ${run}` });
+    await seller.api.products.create({ ...productInput(1), name: `Producto protegido ${run}` });
+    const product = (await seller.api.products.getMine()).find(item => item.name === `Producto protegido ${run}`)!;
+
+    await expect(otherSeller.api.products.update({ id: product.id, categoryId: ownCategory })).rejects.toThrow("Unauthorized");
+    await expect(otherSeller.api.products.create(productInput(ownCategory))).rejects.toThrow("Categoría no disponible");
+  });
 });

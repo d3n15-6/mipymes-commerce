@@ -85,6 +85,15 @@
 
 ## Próxima fase sugerida
 
+## Corrección y verificación del catálogo del vendedor (2026-12-27)
+
+- [x] Verificar y conservar la corrección histórica `1b3ab89` para guardar `categoryId` al editar productos.
+- [x] Confirmar persistencia de categoría y protección contra categorías de otra tienda.
+- [x] Confirmar eliminación lógica mediante `isActive = 0`, conservación del registro y ocultamiento del catálogo público.
+- [x] Confirmar desactivación/reactivación desde el panel mediante `products.update`.
+- [x] Añadir mensajes visibles de éxito y error para evitar que fallos del servidor parezcan cambios no guardados.
+- [x] Añadir pruebas automatizadas del flujo completo de catálogo; no requiere migración.
+
 - [ ] Aplicar la misma matriz granular a cada procedimiento operativo de moderación y gestión de catálogo.
 - [ ] Diseñar la integración real de PagoPar con credenciales por vendedor y webhook de confirmación.
 - [ ] Añadir notificaciones persistentes cuando una alerta de cumplimiento cambie de estado.

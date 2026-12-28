@@ -182,6 +182,15 @@ Este documento detalla el progreso de las funcionalidades implementadas para el 
 
 ## Próximas Mejoras (Opcional)
 
+## Verificación de regresión del catálogo del vendedor (2026-12-27)
+
+- [x] Verificar que `1b3ab89 fix: guardar categoria al editar productos` ya está incluido en `HEAD`, `official/main`, `origin/main` y `official/vendedor`; no fue necesario reaplicarlo.
+- [x] Confirmar que `SellerDashboard.tsx` envía `categoryId` al editar y que `products.update` valida la categoría global/propia, el vendedor propietario y el estado de tienda antes de persistir.
+- [x] Confirmar que `getMine` devuelve productos activos e inactivos, mientras el catálogo público y las tiendas públicas ocultan los productos con `isActive = 0`.
+- [x] Mejorar el panel con toasts de éxito/error para crear, editar, desactivar y reactivar productos; los errores de categoría o permisos ya no quedan silenciosos.
+- [x] Cubrir con pruebas la edición de categoría, eliminación lógica, reactivación, ocultamiento público y aislamiento entre vendedores.
+- [x] Validar con 5 pruebas focalizadas, `pnpm check`, `pnpm build` y `git diff --check`; no se ejecutaron migraciones.
+
 ## Fase 14: Página Interna de Tienda desde el Directorio
 
 - [x] Registrar la ruta `/seller/:id` y conectar el botón `Ver Tienda` del directorio.

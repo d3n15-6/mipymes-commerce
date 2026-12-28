@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
+import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import Navbar from "@/components/Navbar";
@@ -73,9 +74,9 @@ export default function SellerDashboard() {
   const paymentQuery = trpc.payments.getConfig.useQuery(undefined, { enabled });
   const utils = trpc.useUtils();
 
-  const createProduct = trpc.products.create.useMutation({ onSuccess: () => utils.products.getMine.invalidate() });
-  const updateProduct = trpc.products.update.useMutation({ onSuccess: () => utils.products.getMine.invalidate() });
-  const deleteProduct = trpc.products.delete.useMutation({ onSuccess: () => utils.products.getMine.invalidate() });
+  const createProduct = trpc.products.create.useMutation({ onSuccess: async () => { await utils.products.getMine.invalidate(); toast.success("Producto creado correctamente"); }, onError: error => toast.error(error.message) });
+  const updateProduct = trpc.products.update.useMutation({ onSuccess: async () => { await utils.products.getMine.invalidate(); toast.success("Producto actualizado correctamente"); }, onError: error => toast.error(error.message) });
+  const deleteProduct = trpc.products.delete.useMutation({ onSuccess: async () => { await utils.products.getMine.invalidate(); toast.success("Producto desactivado del catálogo"); }, onError: error => toast.error(error.message) });
   const updateProfile = trpc.auth.updateSellerProfile.useMutation({ onSuccess: () => utils.auth.getSellerProfile.invalidate() });
   const saveSettings = trpc.storeSettings.save.useMutation({ onSuccess: () => utils.storeSettings.get.invalidate() });
   const updateOrderStatus = trpc.orders.updateStatus.useMutation({ onSuccess: () => { utils.orders.getBySeller.invalidate(); utils.orders.getDetails.invalidate(); } });
