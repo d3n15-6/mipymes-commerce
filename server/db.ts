@@ -1847,13 +1847,32 @@ export async function getCheckoutPreview(buyerId: number) {
   return result;
 }
 
+export type CheckoutPaymentSelection = { sellerId: number; method: string };
+
+/** Resuelve una única forma permitida para cada tienda antes de crear cualquier pedido. */
+export function resolveCheckoutPayments(
+  groups: Array<{ sellerId: number; sellerName: string; paymentMethods: readonly string[] }>,
+  payments: CheckoutPaymentSelection[],
+) {
+  const selected = new Map<number, string>();
+  for (const group of groups) {
+    const matches = payments.filter(payment => payment.sellerId === group.sellerId);
+    if (matches.length !== 1) throw new Error(`Selecciona una forma de pago para ${group.sellerName}`);
+    if (!group.paymentMethods.includes(matches[0].method)) {
+      throw new Error(`Método de pago no disponible para ${group.sellerName}`);
+    }
+    selected.set(group.sellerId, matches[0].method);
+  }
+  return selected;
+}
+
 /** Crea un pedido por cada tienda del carrito y quita del carrito lo que se pidió. */
 export async function checkoutCart(input: {
   buyerId: number;
   attemptKey: string;
   deliveryAddress: string;
   phone: string;
-  paymentMethod: string;
+  payments: CheckoutPaymentSelection[];
   notes?: string;
   cashTendered?: Record<number, number>;
 }) {
@@ -1861,6 +1880,7 @@ export async function checkoutCart(input: {
   if (!db) throw new Error("Database not available");
   const groups = await getCheckoutPreview(input.buyerId);
   if (groups.length === 0) throw new Error("Tu carrito está vacío");
+  const selectedPayments = resolveCheckoutPayments(groups, input.payments);
   const created: { orderId: number; sellerId: number; sellerName: string; total: number }[] = [];
   const failed: { sellerId: number; sellerName: string; message: string }[] = [];
 
@@ -1873,7 +1893,7 @@ export async function checkoutCart(input: {
         items: group.items.map(item => ({ productId: item.productId, quantity: item.quantity })),
         deliveryAddress: input.deliveryAddress,
         phone: input.phone,
-        paymentMethod: input.paymentMethod,
+        paymentMethod: selectedPayments.get(group.sellerId)!,
         cashTendered: input.cashTendered?.[group.sellerId] ?? null,
         notes: input.notes,
       });

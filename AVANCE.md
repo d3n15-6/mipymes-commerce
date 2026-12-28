@@ -444,6 +444,18 @@ La decisión es utilizarlo como referencia funcional y trasladar su lógica a Re
 - [x] Invalidar la consulta de categorías después de crear o editar para reflejar los cambios inmediatamente.
 - [x] Validar con `pnpm check` y `pnpm build`; no se agregaron migraciones ni cambios de esquema.
 
+## Fase 27: Formas de pago por tienda en el checkout
+
+- [x] Reemplazar la intersección global de formas de pago por una selección independiente para cada tienda del carrito.
+- [x] Preseleccionar la primera forma válida configurada por cada tienda y mostrar el bloque correspondiente en el checkout.
+- [x] Mostrar el alias de transferencia y el monto de efectivo únicamente para la tienda que tenga seleccionada esa forma.
+- [x] Bloquear la confirmación cuando alguna tienda no tenga formas válidas o carezca de selección.
+- [x] Cambiar `orders.checkout` para recibir `payments: [{ sellerId, method }]`.
+- [x] Validar server-side todas las selecciones antes de crear cualquier pedido y conservar la validación existente de cada orden.
+- [x] Agregar pruebas para tiendas sin métodos en común, métodos distintos, método no permitido y selección faltante.
+- [x] Validar con `pnpm check` y `pnpm build`; las pruebas focalizadas de pagos pasan sin usar la base de producción.
+- [ ] Resolver los tres fallos preexistentes de la suite completa en un trabajo separado de configuración/datos de prueba.
+
 ## Fase futura: Sistema de anuncios y promociones del marketplace
 
 Esta fase queda registrada como planificación; todavía no está implementada. El sistema deberá diferenciar claramente la publicidad patrocinada del contenido orgánico y requerirá revisión administrativa antes de publicar campañas.

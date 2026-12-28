@@ -629,7 +629,7 @@ export const appRouter = router({
         attemptKey: z.string().trim().min(16).max(80),
         deliveryAddress: z.string().trim().min(5).max(500),
         phone: z.string().trim().min(7).max(30),
-        paymentMethod: z.enum(PAYMENT_METHODS),
+        payments: z.array(z.object({ sellerId: z.number().int().positive(), method: z.enum(PAYMENT_METHODS) })).min(1).max(50),
         notes: z.string().trim().max(500).optional(),
         cashTendered: z.array(z.object({ sellerId: z.number().int().positive(), amount: z.number().int().positive() })).max(50).optional(),
       }))
@@ -640,7 +640,7 @@ export const appRouter = router({
           attemptKey: input.attemptKey,
           deliveryAddress: input.deliveryAddress,
           phone: input.phone,
-          paymentMethod: input.paymentMethod,
+          payments: input.payments,
           notes: input.notes,
           cashTendered: Object.fromEntries((input.cashTendered ?? []).map(entry => [entry.sellerId, entry.amount])),
         });

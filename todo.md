@@ -235,6 +235,17 @@ El piloto recibido (`Codigo.gs` + `Index.html`) se estudiará como referencia fu
 - [ ] Próxima fase: reemplazar la pantalla pública `/reviews` basada en mock por datos persistentes.
 - [ ] Próxima fase: añadir preferencias de notificaciones, seguridad y direcciones guardadas.
 
+## Fase 27: Formas de pago por tienda en checkout
+
+- [x] Mostrar una selección de forma de pago independiente para cada tienda del carrito.
+- [x] Preseleccionar la primera opción permitida por tienda y mostrar alias o monto en efectivo solo donde corresponda.
+- [x] Enviar `payments: [{ sellerId, method }]` desde el checkout y eliminar la selección global compartida.
+- [x] Rechazar en el servidor métodos no permitidos o selecciones faltantes antes de crear cualquier pedido.
+- [x] Mantener el monto efectivo asociado únicamente a las tiendas seleccionadas con `efectivo`.
+- [x] Agregar pruebas para métodos distintos entre tiendas, método no permitido y selección faltante.
+- [x] Validar con `pnpm check`, pruebas focalizadas de pagos y `pnpm build`, sin migraciones ni base de producción.
+- [ ] Corregir en una fase separada los tres fallos preexistentes de `pnpm test` relacionados con entorno y fixtures públicos.
+
 ## Fase futura: Centro de operaciones de tienda y empleados
 
 El alcance actual se limita a supermercados, quioscos, bijouterie y otras tiendas de productos. La operación gastronómica queda excluida por ahora y podrá diseñarse más adelante en un panel especializado, sin mezclar sus estados ni tareas con este centro de operaciones.
