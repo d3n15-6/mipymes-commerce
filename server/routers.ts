@@ -4,7 +4,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import { PAYMENT_METHODS } from "../shared/payments";
-import { assertCategoryAvailable, getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, getPaymentConfigView, removeDeliveryDriver, getDriverInvitations, acceptDriverInvitation, registerDriverCollection, getCheckoutPreview, checkoutCart, registerOrderPayment, getPublicProducts, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getBuyerOrderDetails, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, getGlobalCategoriesForAdmin, createGlobalCategory, updateGlobalCategory, deleteGlobalCategory, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts, getSellerInventory, adjustProductStock, getSellerInventoryReservations, getCategoriesForSeller, createSellerCategory, updateSellerCategory, getSellerCustomers, createSellerCustomer, importSellerCustomers, removeFromWishlist, getBuyerReviews, getBuyerReviewCandidates, createBuyerProductReview } from "./db";
+import { assertCategoryAvailable, getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, getPaymentConfigView, removeDeliveryDriver, getDriverInvitations, acceptDriverInvitation, registerDriverCollection, getCheckoutPreview, checkoutCart, registerOrderPayment, getPublicProducts, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getBuyerOrderDetails, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, getGlobalCategoriesForAdmin, createGlobalCategory, updateGlobalCategory, deleteGlobalCategory, getGlobalCatalogProducts, createGlobalCatalogProduct, updateGlobalCatalogProduct, setGlobalCatalogProductActive, importGlobalCatalogProducts, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts, getSellerInventory, adjustProductStock, getSellerInventoryReservations, getCategoriesForSeller, createSellerCategory, updateSellerCategory, getSellerCustomers, createSellerCustomer, importSellerCustomers, removeFromWishlist, getBuyerReviews, getBuyerReviewCandidates, createBuyerProductReview } from "./db";
 
 
 export const appRouter = router({
@@ -130,6 +130,38 @@ export const appRouter = router({
     deleteCategory: adminWithLevel(["superadmin"])
       .input(z.object({ id: z.number().int().positive() }))
       .mutation(async ({ input }) => deleteGlobalCategory(input.id)),
+    catalogProducts: adminWithLevel(["superadmin"]).query(async () => getGlobalCatalogProducts()),
+    createCatalogProduct: adminWithLevel(["superadmin"])
+      .input(z.object({
+        categoryId: z.number().int().positive(), name: z.string().trim().min(1).max(255),
+        sku: z.string().trim().max(100).optional().or(z.literal("")),
+        description: z.string().trim().max(5000).optional(), unit: z.string().trim().max(50).optional(),
+        imageUrl: z.string().trim().url().max(2000).optional().or(z.literal("")), isActive: z.boolean().default(true),
+      }))
+      .mutation(async ({ ctx, input }) => createGlobalCatalogProduct({ ...input, unit: input.unit || "unidad" }, ctx.user.id)),
+    updateCatalogProduct: adminWithLevel(["superadmin"])
+      .input(z.object({
+        id: z.number().int().positive(), categoryId: z.number().int().positive(), name: z.string().trim().min(1).max(255),
+        sku: z.string().trim().max(100).optional().or(z.literal("")),
+        description: z.string().trim().max(5000).optional(), unit: z.string().trim().max(50).optional(),
+        imageUrl: z.string().trim().url().max(2000).optional().or(z.literal("")), isActive: z.boolean(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const { id, ...data } = input;
+        return updateGlobalCatalogProduct(id, { ...data, unit: data.unit || "unidad" }, ctx.user.id);
+      }),
+    setCatalogProductActive: adminWithLevel(["superadmin"])
+      .input(z.object({ id: z.number().int().positive(), isActive: z.boolean() }))
+      .mutation(async ({ ctx, input }) => setGlobalCatalogProductActive(input.id, input.isActive, ctx.user.id)),
+    importCatalogProducts: adminWithLevel(["superadmin"])
+      .input(z.object({
+        items: z.array(z.object({
+          rowNumber: z.number().int().positive(), name: z.string().max(255), sku: z.string().max(100).optional(),
+          description: z.string().max(5000).optional(), unit: z.string().max(50).optional(), category: z.string().max(100).optional(),
+          imageUrl: z.string().url().max(2000).optional(), isActive: z.boolean().optional(),
+        })).min(1).max(1000),
+      }))
+      .mutation(async ({ ctx, input }) => importGlobalCatalogProducts(ctx.user.id, input.items)),
     setUserBlocked: adminWithLevel(["superadmin", "moderator"])
       .input(z.object({ userId: z.number().int().positive(), isBlocked: z.boolean(), reason: z.string().max(500).optional() }))
       .mutation(async ({ ctx, input }) => {

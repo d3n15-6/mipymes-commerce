@@ -1,6 +1,6 @@
 import { eq, and, gte, inArray, or, sql, getTableColumns } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, sellerCustomers, InsertSellerCustomer, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, inventoryReservations, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions, deliveryDrivers, InsertDeliveryDriver, shippingCarriers, InsertShippingCarrier, deliveryAssignments } from "../drizzle/schema";
+import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, catalogProducts, InsertCatalogProduct, sellerCustomers, InsertSellerCustomer, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, inventoryReservations, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions, deliveryDrivers, InsertDeliveryDriver, shippingCarriers, InsertShippingCarrier, deliveryAssignments } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { decryptSecret, encryptSecret, isEncryptedSecret } from "./_core/secrets";
 import { DEFAULT_PAYMENT_METHODS, PAYMENT_METHODS, parsePaymentMethods } from "../shared/payments";
@@ -197,11 +197,142 @@ export async function updateGlobalCategory(categoryId: number, data: Pick<Insert
 export async function deleteGlobalCategory(categoryId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  const [usage] = await db.select({ count: sql<number>`COUNT(*)` }).from(products).where(eq(products.categoryId, categoryId));
-  if (Number(usage?.count || 0) > 0) throw new Error("No puedes eliminar una categoría que tiene productos asociados");
+  const [usage, catalogUsage] = await Promise.all([
+    db.select({ count: sql<number>`COUNT(*)` }).from(products).where(eq(products.categoryId, categoryId)),
+    db.select({ count: sql<number>`COUNT(*)` }).from(catalogProducts).where(eq(catalogProducts.categoryId, categoryId)),
+  ]);
+  if (Number(usage[0]?.count || 0) + Number(catalogUsage[0]?.count || 0) > 0) throw new Error("No puedes eliminar una categoría que tiene productos asociados");
   const result = await db.delete(categories).where(and(eq(categories.id, categoryId), sql`${categories.sellerId} IS NULL`));
   if (!result[0].affectedRows) throw new Error("Categoría global no encontrada");
   return { success: true };
+}
+
+export type GlobalCatalogProductInput = Omit<Pick<InsertCatalogProduct, "categoryId" | "sku" | "name" | "description" | "unit" | "imageUrl" | "isActive">, "isActive"> & { isActive: boolean };
+export type GlobalCatalogImportItem = { rowNumber: number; name: string; sku?: string; description?: string; unit?: string; category?: string; imageUrl?: string; isActive?: boolean };
+
+export async function getGlobalCatalogProducts() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    id: catalogProducts.id, categoryId: catalogProducts.categoryId, categoryName: categories.name,
+    sku: catalogProducts.sku, name: catalogProducts.name, description: catalogProducts.description,
+    unit: catalogProducts.unit, imageUrl: catalogProducts.imageUrl, isActive: catalogProducts.isActive,
+    createdAt: catalogProducts.createdAt, updatedAt: catalogProducts.updatedAt,
+  }).from(catalogProducts)
+    .leftJoin(categories, eq(categories.id, catalogProducts.categoryId))
+    .orderBy(catalogProducts.name);
+}
+
+async function assertGlobalCatalogCategory(categoryId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [category] = await db.select({ id: categories.id }).from(categories)
+    .where(and(eq(categories.id, categoryId), sql`${categories.sellerId} IS NULL`)).limit(1);
+  if (!category) throw new Error("Selecciona una categoría global válida");
+}
+
+async function assertCatalogIdentityAvailable(name: string, sku: string | null | undefined, exceptId?: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const identity = sku?.trim() || name.trim();
+  const identityColumn = sku?.trim() ? catalogProducts.sku : catalogProducts.name;
+  const conditions = [sql`LOWER(${identityColumn}) = LOWER(${identity})`];
+  if (exceptId !== undefined) conditions.push(sql`${catalogProducts.id} <> ${exceptId}`);
+  const [duplicate] = await db.select({ id: catalogProducts.id }).from(catalogProducts).where(and(...conditions)).limit(1);
+  if (duplicate) throw new Error(sku?.trim() ? "Ya existe un producto de catálogo con ese SKU" : "Ya existe un producto de catálogo con ese nombre");
+}
+
+export async function createGlobalCatalogProduct(data: GlobalCatalogProductInput, actorId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await assertGlobalCatalogCategory(data.categoryId);
+  await assertCatalogIdentityAvailable(data.name, data.sku);
+  const result = await db.insert(catalogProducts).values({
+    ...data, sku: data.sku?.trim() || null, name: data.name.trim(), isActive: data.isActive ? 1 : 0,
+    description: data.description?.trim() || null, unit: data.unit?.trim() || "unidad",
+    imageUrl: data.imageUrl?.trim() || null, createdBy: actorId,
+  });
+  const id = Number(result[0].insertId);
+  await db.insert(adminActions).values({ actorId, action: "catalog_product_create", targetType: "catalog_product", targetId: id, reason: `Producto de catálogo creado: ${data.name.trim()}` });
+  return { id };
+}
+
+export async function updateGlobalCatalogProduct(id: number, data: GlobalCatalogProductInput, actorId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [existing] = await db.select({ id: catalogProducts.id }).from(catalogProducts).where(eq(catalogProducts.id, id)).limit(1);
+  if (!existing) throw new Error("Producto de catálogo no encontrado");
+  await assertGlobalCatalogCategory(data.categoryId);
+  await assertCatalogIdentityAvailable(data.name, data.sku, id);
+  await db.update(catalogProducts).set({
+    ...data, sku: data.sku?.trim() || null, name: data.name.trim(), isActive: data.isActive ? 1 : 0,
+    description: data.description?.trim() || null, unit: data.unit?.trim() || "unidad",
+    imageUrl: data.imageUrl?.trim() || null,
+  }).where(eq(catalogProducts.id, id));
+  await db.insert(adminActions).values({ actorId, action: "catalog_product_update", targetType: "catalog_product", targetId: id, reason: `Producto de catálogo actualizado: ${data.name.trim()}` });
+  return { success: true };
+}
+
+export async function setGlobalCatalogProductActive(id: number, isActive: boolean, actorId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [existing] = await db.select({ id: catalogProducts.id, name: catalogProducts.name }).from(catalogProducts).where(eq(catalogProducts.id, id)).limit(1);
+  if (!existing) throw new Error("Producto de catálogo no encontrado");
+  await db.update(catalogProducts).set({ isActive: isActive ? 1 : 0 }).where(eq(catalogProducts.id, id));
+  await db.insert(adminActions).values({ actorId, action: isActive ? "catalog_product_activate" : "catalog_product_archive", targetType: "catalog_product", targetId: id, reason: `${isActive ? "Activado" : "Archivado"}: ${existing.name}` });
+  return { success: true };
+}
+
+export async function importGlobalCatalogProducts(actorId: number, items: GlobalCatalogImportItem[]) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [categoryRows, existingRows] = await Promise.all([
+    db.select({ id: categories.id, name: categories.name }).from(categories).where(sql`${categories.sellerId} IS NULL`),
+    db.select().from(catalogProducts),
+  ]);
+  const categoryByName = new Map(categoryRows.map(category => [category.name.trim().toLowerCase(), category.id]));
+  const knownProducts = [...existingRows];
+  const errors: Array<{ rowNumber: number; message: string }> = [];
+  let created = 0;
+  let updated = 0;
+
+  await db.transaction(async tx => {
+    for (const item of items) {
+      const name = item.name.trim();
+      if (!name) { errors.push({ rowNumber: item.rowNumber, message: "El nombre es obligatorio" }); continue; }
+      const sku = item.sku?.trim() || undefined;
+      const existing = sku
+        ? knownProducts.find(product => product.sku?.trim().toLowerCase() === sku.toLowerCase())
+        : knownProducts.find(product => product.name.trim().toLowerCase() === name.toLowerCase());
+      const categoryName = item.category?.trim();
+      const categoryId = categoryName ? categoryByName.get(categoryName.toLowerCase()) : existing?.categoryId;
+      if (!categoryId) { errors.push({ rowNumber: item.rowNumber, message: categoryName ? `No existe la categoría global "${categoryName}"` : "La categoría es obligatoria para crear un producto" }); continue; }
+      if (categoryName && !categoryByName.has(categoryName.toLowerCase())) { errors.push({ rowNumber: item.rowNumber, message: `No existe la categoría global "${categoryName}"` }); continue; }
+      const imageUrl = item.imageUrl?.trim() || undefined;
+      if (imageUrl && !/^https?:\/\//i.test(imageUrl)) { errors.push({ rowNumber: item.rowNumber, message: "La imagen debe usar una URL http o https" }); continue; }
+      const values = {
+        categoryId, sku: sku ?? existing?.sku ?? null, name,
+        description: item.description?.trim() || existing?.description || null,
+        unit: item.unit?.trim() || existing?.unit || "unidad",
+        imageUrl: imageUrl ?? existing?.imageUrl ?? null,
+        isActive: item.isActive === undefined ? existing?.isActive ?? 1 : item.isActive ? 1 : 0,
+      };
+      if (existing) {
+        await tx.update(catalogProducts).set(values).where(eq(catalogProducts.id, existing.id));
+        await tx.insert(adminActions).values({ actorId, action: "catalog_product_import_update", targetType: "catalog_product", targetId: existing.id, reason: `Actualizado por importación CSV: fila ${item.rowNumber}` });
+        Object.assign(existing, values);
+        updated++;
+      } else {
+        const result = await tx.insert(catalogProducts).values({ ...values, createdBy: actorId });
+        const id = Number(result[0].insertId);
+        await tx.insert(adminActions).values({ actorId, action: "catalog_product_import_create", targetType: "catalog_product", targetId: id, reason: `Creado por importación CSV: fila ${item.rowNumber}` });
+        knownProducts.push({ ...values, id, createdBy: actorId, createdAt: new Date(), updatedAt: new Date() });
+        created++;
+      }
+    }
+  });
+
+  return { created, updated, errors };
 }
 
 /** Una tienda solo puede usar las categorías generales o las suyas. */

@@ -321,3 +321,34 @@ Otros pendientes conocidos:
 - [ ] Mostrar reportes de gasto y rendimiento al vendedor y métricas globales al administrador.
 - [ ] Comenzar con presupuesto fijo por período y dejar CPC, CPM y subastas para una evaluación posterior.
 - [ ] Diseñar tablas, permisos, atribución de ventas y conexión con pagos antes de programar la funcionalidad.
+
+
+## Catálogo maestro global para superadministración
+
+- [x] Crear la rama `superadministrador` desde `main` para desarrollar esta fase.
+- [x] Añadir tabla independiente `catalogProducts`, sin precio ni stock por tienda, con migración aditiva `drizzle/0018_narrow_shiva.sql` (generada, no aplicada).
+- [x] Integrar al panel superadministrador el alta/edición manual, búsqueda, activación/archivo lógico y carga CSV/TSV con plantilla y reporte de errores.
+- [x] Proteger las operaciones del catálogo maestro para superadministradores y registrar las acciones administrativas.
+- [x] Añadir cobertura de contrato y autorización para consulta, alta, edición, archivo y carga masiva.
+- [ ] Integrar un flujo para que vendedores copien productos del catálogo maestro a su tienda como registros independientes, con edición/precio/stock propios; esta función no está incluida en esta fase.
+- [ ] Completar validaciones finales y publicar la rama `superadministrador` en GitHub.
+
+
+## Mejora: navegación lateral del superadministrador
+
+- [x] Organizar accesos por grupos de plataforma y administración, con menú exclusivo de superadmin donde corresponde.
+- [x] Añadir estado activo sincronizado con el scroll, sidebar compacto en escritorio y drawer en móvil.
+- [x] Mover acceso al marketplace y cierre de sesión al pie del sidebar, con identificación del administrador.
+- [x] Validar destinos de navegación, TypeScript y build de producción.
+
+
+## Registro de cierre local: superadministrador
+
+- [x] Implementar el catálogo maestro global y su integración en el dashboard administrativo.
+- [x] Reorganizar la navegación del superadministrador en un sidebar responsivo y agrupado.
+- [x] Validar con `pnpm check`, `pnpm build`, verificación de destinos y `git diff --check`.
+- [x] Crear un commit local en la rama `superadministrador` con los cambios de esta fase.
+- [x] Rebasar sobre `main` actualizado (`8a64e2d`), sin conflictos de código ni de migración.
+- [x] Publicar la rama y abrir el PR #20 hacia `main`: https://github.com/d3n15-6/mipymes-commerce/pull/20
+- [x] Ejecutar 3 pruebas focalizadas del catálogo; pasaron. En la suite completa hubo 3 fallos de permisos/datos de entorno, detallados en `AVANCE.md`.
+- [ ] Verificar visualmente el sidebar en navegador; pendiente.
