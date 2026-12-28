@@ -503,3 +503,12 @@ Las siguientes fases continuarán con pagos, tareas, empleados, permisos y audit
 - [x] Integrar la revisión manual de pagos en el detalle operativo mediante `PaymentCollection`.
 - [x] Validar `pnpm check`, `pnpm build` y `git diff --check` sin errores de código.
 - [ ] Corregir la prueba heredada `server/store.test.ts`: actualmente usa `sellerId = 1`, pero ese perfil no existe en la base de datos compartida; no es un error del centro de operaciones.
+
+## Fase 27: Catálogo maestro global y navegación de superadministrador
+
+- [x] Añadir al dashboard administrativo el catálogo maestro global, con alta/edición manual, carga CSV/TSV, permisos y auditoría.
+- [x] Crear la tabla `catalogProducts` y la migración aditiva `drizzle/0018_narrow_shiva.sql`; la migración se generó, pero no se aplicó a una base de datos.
+- [x] Organizar el dashboard con un sidebar agrupado y responsivo, estado activo por desplazamiento, modo compacto en escritorio, drawer móvil y acceso al perfil/acciones.
+- [x] Validar previamente con `pnpm check`, `pnpm build`, verificación de destinos y `git diff --check`.
+- [ ] Revalidar la integración sobre el `main` remoto actualizado antes de publicar la rama.
+- [ ] Verificar visualmente el sidebar en navegador.
