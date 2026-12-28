@@ -339,5 +339,7 @@ Otros pendientes conocidos:
 - [x] Reorganizar la navegación del superadministrador en un sidebar responsivo y agrupado.
 - [x] Validar con `pnpm check`, `pnpm build`, verificación de destinos y `git diff --check`.
 - [x] Crear un commit local en la rama `superadministrador` con los cambios de esta fase.
-- [ ] Publicar la rama en GitHub y abrir un PR; todavía no realizado.
+- [x] Rebasar sobre `main` actualizado (`8a64e2d`), sin conflictos de código ni de migración.
+- [x] Publicar la rama y abrir el PR #20 hacia `main`: https://github.com/d3n15-6/mipymes-commerce/pull/20
+- [x] Ejecutar 3 pruebas focalizadas del catálogo; pasaron. En la suite completa hubo 3 fallos de permisos/datos de entorno, detallados en `AVANCE.md`.
 - [ ] Verificar visualmente el sidebar en navegador; pendiente.

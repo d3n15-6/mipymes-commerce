@@ -509,6 +509,8 @@ Las siguientes fases continuarán con pagos, tareas, empleados, permisos y audit
 - [x] Añadir al dashboard administrativo el catálogo maestro global, con alta/edición manual, carga CSV/TSV, permisos y auditoría.
 - [x] Crear la tabla `catalogProducts` y la migración aditiva `drizzle/0018_narrow_shiva.sql`; la migración se generó, pero no se aplicó a una base de datos.
 - [x] Organizar el dashboard con un sidebar agrupado y responsivo, estado activo por desplazamiento, modo compacto en escritorio, drawer móvil y acceso al perfil/acciones.
-- [x] Validar previamente con `pnpm check`, `pnpm build`, verificación de destinos y `git diff --check`.
-- [ ] Revalidar la integración sobre el `main` remoto actualizado antes de publicar la rama.
+- [x] Rebasar la rama sobre `main` actualizado (`8a64e2d`); no hubo conflictos de código ni colisión de migración (la `0018` sigue a la `0017` remota).
+- [x] Validar la integración: `pnpm check`, `pnpm build`, `git diff --check` y 3 pruebas focalizadas del catálogo pasaron.
+- [x] Publicar `superadministrador` y abrir el [PR #20 hacia main](https://github.com/d3n15-6/mipymes-commerce/pull/20); está abierto y GitHub informa estado `CLEAN`.
+- [ ] La suite completa reportó 3 fallos: la matriz de permisos de analista devolvió cero módulos; falta `PAYMENT_ENCRYPTION_KEY`/`JWT_SECRET` para una prueba de cifrado; y `server/store.test.ts` espera un vendedor demo `sellerId = 1` que no existe en la base compartida. Los dos últimos son dependencias del entorno/datos; la función de matriz no fue modificada por esta rama.
 - [ ] Verificar visualmente el sidebar en navegador.
