@@ -1,0 +1,139 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1785129021896,
+      "tag": "0000_thin_stardust",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1785233902565,
+      "tag": "0001_omniscient_thaddeus_ross",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1785317326067,
+      "tag": "0002_mushy_chronomancer",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1785755471131,
+      "tag": "0003_acoustic_lester",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1793957565288,
+      "tag": "0004_nice_vance_astro",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1794142737545,
+      "tag": "0005_tricky_photon",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1794143120557,
+      "tag": "0006_fluffy_vanisher",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1794143729040,
+      "tag": "0007_colossal_vengeance",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1797123419813,
+      "tag": "0008_complete_arachne",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1797123419822,
+      "tag": "0009_secure_checkout",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1797123419823,
+      "tag": "0010_internal_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "5",
+      "when": 1797818211337,
+      "tag": "0011_categorias_iniciales",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "5",
+      "when": 1797848680927,
+      "tag": "0012_delivery_management",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "5",
+      "when": 1797911067379,
+      "tag": "0013_advanced_inventory",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "5",
+      "when": 1797911067380,
+      "tag": "0014_inventory_adjustment_reason",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "5",
+      "when": 1797934851393,
+      "tag": "0015_order_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "5",
+      "when": 1797989470048,
+      "tag": "0016_seller_categories_customers",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "5",
+      "when": 1798022515504,
+      "tag": "0017_driver_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "5",
+      "when": 1798369195599,
+      "tag": "0018_narrow_shiva",
+      "breakpoints": true
+    }
+  ]
+}

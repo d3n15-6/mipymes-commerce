@@ -1,0 +1,1 @@
+ALTER TABLE `deliveryDrivers` ADD `email` varchar(320);
