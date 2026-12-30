@@ -5,7 +5,7 @@ import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, ro
 import { z } from "zod";
 import { pagingInput } from "./pagination";
 import { PAYMENT_METHODS } from "../shared/payments";
-import { assertCategoryAvailable, getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, listSellerProducts, getSellerProductsSummary, listSellerOrders, exportSellerOrders, listSellerInventory, getSellerInventorySummary, listSellerActiveReservations, listSellerCustomers, getPaymentConfigView, removeDeliveryDriver, getDriverInvitations, acceptDriverInvitation, registerDriverCollection, getCheckoutPreview, checkoutCart, registerOrderPayment, getPublicProducts, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getBuyerOrderDetails, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, getGlobalCategoriesForAdmin, createGlobalCategory, updateGlobalCategory, deleteGlobalCategory, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts, getSellerInventory, adjustProductStock, getSellerInventoryReservations, getCategoriesForSeller, createSellerCategory, updateSellerCategory, getSellerCustomers, createSellerCustomer, importSellerCustomers, removeFromWishlist, getBuyerReviews, getBuyerReviewCandidates, createBuyerProductReview, getGlobalCatalogProducts, createGlobalCatalogProduct, updateGlobalCatalogProduct, setGlobalCatalogProductActive, importGlobalCatalogProducts } from "./db";
+import { getSellerDiscounts, createProductDiscount, setProductDiscountPaused, deleteProductDiscount, assertCategoryAvailable, getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, listSellerProducts, getSellerProductsSummary, listSellerOrders, exportSellerOrders, listSellerInventory, getSellerInventorySummary, listSellerActiveReservations, listSellerCustomers, getPaymentConfigView, removeDeliveryDriver, getDriverInvitations, acceptDriverInvitation, registerDriverCollection, getCheckoutPreview, checkoutCart, registerOrderPayment, getPublicProducts, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getBuyerOrderDetails, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, getGlobalCategoriesForAdmin, createGlobalCategory, updateGlobalCategory, deleteGlobalCategory, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts, getSellerInventory, adjustProductStock, getSellerInventoryReservations, getCategoriesForSeller, createSellerCategory, updateSellerCategory, getSellerCustomers, createSellerCustomer, importSellerCustomers, removeFromWishlist, getBuyerReviews, getBuyerReviewCandidates, createBuyerProductReview, getGlobalCatalogProducts, createGlobalCatalogProduct, updateGlobalCatalogProduct, setGlobalCatalogProductActive, importGlobalCatalogProducts } from "./db";
 
 
 export const appRouter = router({
@@ -215,6 +215,34 @@ export const appRouter = router({
         return await getSellerAnalytics(ctx.user.id, input.days);
       }),
   }),
+  discounts: router({
+    list: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== "seller") throw new Error("Solo una tienda puede ver sus descuentos");
+      return getSellerDiscounts(ctx.user.id);
+    }),
+    create: protectedProcedure
+      .input(z.object({ productId: z.number().int().positive(), type: z.enum(["percent", "fixed"]), value: z.number().int().positive(), startsAt: z.string().datetime(), endsAt: z.string().datetime() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "seller") throw new Error("Solo una tienda puede crear descuentos");
+        await createProductDiscount(ctx.user.id, { ...input, startsAt: new Date(input.startsAt), endsAt: new Date(input.endsAt) });
+        return { success: true };
+      }),
+    setPaused: protectedProcedure
+      .input(z.object({ id: z.number().int().positive(), paused: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "seller") throw new Error("Solo una tienda puede cambiar sus descuentos");
+        await setProductDiscountPaused(ctx.user.id, input.id, input.paused);
+        return { success: true };
+      }),
+    remove: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "seller") throw new Error("Solo una tienda puede eliminar sus descuentos");
+        await deleteProductDiscount(ctx.user.id, input.id);
+        return { success: true };
+      }),
+  }),
+
   products: router({
     getCategories: publicProcedure.query(async () => {
       return await getCategories();
@@ -669,7 +697,7 @@ export const appRouter = router({
         attemptKey: z.string().trim().min(16).max(80),
         deliveryAddress: z.string().trim().min(5).max(500),
         phone: z.string().trim().min(7).max(30),
-        payments: z.array(z.object({ sellerId: z.number().int().positive(), method: z.enum(PAYMENT_METHODS) })).min(1).max(50),
+        payments: z.array(z.object({ sellerId: z.number().int().positive(), method: z.enum(PAYMENT_METHODS), expectedSubtotal: z.number().int().nonnegative().optional() })).min(1).max(50),
         notes: z.string().trim().max(500).optional(),
         cashTendered: z.array(z.object({ sellerId: z.number().int().positive(), amount: z.number().int().positive() })).max(50).optional(),
       }))

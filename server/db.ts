@@ -1,9 +1,10 @@
 import { eq, and, gte, inArray, or, sql, getTableColumns, asc, desc, type AnyColumn } from "drizzle-orm";
 import { likeValue, pageWindow, type Paged } from "./pagination";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, catalogProducts, InsertCatalogProduct, sellerCustomers, InsertSellerCustomer, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, inventoryReservations, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions, deliveryDrivers, InsertDeliveryDriver, shippingCarriers, InsertShippingCarrier, deliveryAssignments } from "../drizzle/schema";
+import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, catalogProducts, InsertCatalogProduct, productDiscounts, sellerCustomers, InsertSellerCustomer, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, inventoryReservations, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions, deliveryDrivers, InsertDeliveryDriver, shippingCarriers, InsertShippingCarrier, deliveryAssignments } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { decryptSecret, encryptSecret, isEncryptedSecret } from "./_core/secrets";
+import { discountedPrice, type DiscountType } from "../shared/discounts";
 import { DEFAULT_PAYMENT_METHODS, PAYMENT_METHODS, parsePaymentMethods } from "../shared/payments";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -470,12 +471,13 @@ async function getStoreProductsWithCategory(sellerId: number) {
 }
 
 export async function getPublicSellerStore(sellerId: number) {
-  const [profile, sellerProducts] = await Promise.all([
+  const [profile, baseProducts] = await Promise.all([
     getSellerProfile(sellerId),
     getStoreProductsWithCategory(sellerId),
   ]);
 
   if (!profile || profile.isBlocked === 1) return undefined;
+  const sellerProducts = await withDiscounts(baseProducts, product => product.id);
 
   return {
     profile: {
@@ -547,7 +549,8 @@ export async function unfollowStore(buyerId: number, sellerId: number) {
 export async function getProductsByCategory(categoryId: number) {
   const db = await getDb();
   if (!db) return [];
-  return await db.select().from(products).where(and(eq(products.categoryId, categoryId), eq(products.isActive, 1)));
+  const rows = await db.select().from(products).where(and(eq(products.categoryId, categoryId), eq(products.isActive, 1)));
+  return withDiscounts(rows, row => row.id);
 }
 
 export async function createNotification(data: Omit<InsertNotification, "id" | "createdAt" | "readAt">) {
@@ -713,7 +716,7 @@ export async function getSellerInventoryReservations(sellerId: number) {
 export async function getCartItems(buyerId: number) {
   const db = await getDb();
   if (!db) return [];
-  return await db.select({
+  const rows = await db.select({
     id: cartItems.id,
     productId: products.id,
     quantity: sql<number>`coalesce(${cartItems.quantity}, 1)`.mapWith(Number),
@@ -724,6 +727,7 @@ export async function getCartItems(buyerId: number) {
     imageUrl: products.imageUrl,
     sellerId: products.sellerId,
   }).from(cartItems).innerJoin(products, eq(cartItems.productId, products.id)).where(eq(cartItems.buyerId, buyerId));
+  return withDiscounts(rows, row => row.productId);
 }
 
 export async function addToCart(buyerId: number, productId: number, quantity: number = 1) {
@@ -783,7 +787,7 @@ export async function removeFromCart(cartItemId: number, buyerId: number) {
 export async function getPublicProducts(productId?: number) {
   const db = await getDb();
   if (!db) return [];
-  return await db.select({
+  const rows = await db.select({
     id: products.id, name: products.name, sku: products.sku, description: products.description, price: products.price,
     stock: products.stock, imageUrl: products.imageUrl, categoryId: products.categoryId,
     sellerId: products.sellerId, sellerName: sellerProfiles.businessName, categoryName: categories.name,
@@ -792,13 +796,14 @@ export async function getPublicProducts(productId?: number) {
     .leftJoin(categories, eq(categories.id, products.categoryId))
     .where(and(eq(products.isActive, 1), eq(sellerProfiles.isBlocked, 0), productId ? eq(products.id, productId) : undefined))
     .orderBy(sql`${products.id} DESC`);
+  return withDiscounts(rows, row => row.id);
 }
 
 // Wishlist queries
 export async function getWishlistItems(buyerId: number) {
   const db = await getDb();
   if (!db) return [];
-  return await db.select({
+  const rows = await db.select({
     id: wishlists.id,
     productId: products.id,
     name: products.name,
@@ -814,6 +819,7 @@ export async function getWishlistItems(buyerId: number) {
     .innerJoin(sellerProfiles, eq(sellerProfiles.userId, products.sellerId))
     .where(and(eq(wishlists.buyerId, buyerId), eq(products.isActive, 1)))
     .orderBy(sql`${wishlists.createdAt} DESC`);
+  return withDiscounts(rows, row => row.productId);
 }
 
 export async function addToWishlist(buyerId: number, productId: number) {
@@ -1405,7 +1411,8 @@ export async function createSecureOrder(input: {
     const existing = await tx.select().from(orders).where(eq(orders.idempotencyKey, input.idempotencyKey)).limit(1);
     if (existing[0]) return { order: existing[0], created: false };
 
-    const rows = await tx.select().from(products).where(inArray(products.id, productIds));
+    const baseRows = await tx.select().from(products).where(inArray(products.id, productIds));
+    const rows = await withDiscounts(baseRows, product => product.id);
     if (rows.length !== productIds.length) throw new Error("Uno o más productos no existen");
     if (rows.some(product => product.sellerId !== input.sellerId || product.isActive !== 1)) throw new Error("El catálogo cambió; revisa los productos seleccionados");
 
@@ -1802,7 +1809,7 @@ export function calculateShipping(config: ShippingConfig, subtotal: number) {
 export async function getCheckoutPreview(buyerId: number) {
   const db = await getDb();
   if (!db) return [];
-  const rows = await db.select({
+  const baseRows = await db.select({
     cartItemId: cartItems.id,
     productId: products.id,
     name: products.name,
@@ -1818,6 +1825,7 @@ export async function getCheckoutPreview(buyerId: number) {
     .innerJoin(products, eq(cartItems.productId, products.id))
     .innerJoin(sellerProfiles, eq(sellerProfiles.userId, products.sellerId))
     .where(eq(cartItems.buyerId, buyerId));
+  const rows = await withDiscounts(baseRows, row => row.productId);
 
   const groups = new Map<number, typeof rows>();
   for (const row of rows) groups.set(row.sellerId, [...(groups.get(row.sellerId) ?? []), row]);
@@ -1848,7 +1856,7 @@ export async function getCheckoutPreview(buyerId: number) {
   return result;
 }
 
-export type CheckoutPaymentSelection = { sellerId: number; method: string };
+export type CheckoutPaymentSelection = { sellerId: number; method: string; expectedSubtotal?: number };
 
 /** Resuelve una única forma permitida para cada tienda antes de crear cualquier pedido. */
 export function resolveCheckoutPayments(
@@ -1882,6 +1890,10 @@ export async function checkoutCart(input: {
   const groups = await getCheckoutPreview(input.buyerId);
   if (groups.length === 0) throw new Error("Tu carrito está vacío");
   const selectedPayments = resolveCheckoutPayments(groups, input.payments);
+  for (const group of groups) {
+    const expected = input.payments.find(payment => payment.sellerId === group.sellerId)?.expectedSubtotal;
+    if (expected !== undefined && expected !== group.subtotal) throw new Error(`Los precios de ${group.sellerName} cambiaron. Revisa el resumen y confirma de nuevo.`);
+  }
   const created: { orderId: number; sellerId: number; sellerName: string; total: number }[] = [];
   const failed: { sellerId: number; sellerName: string; message: string }[] = [];
 
@@ -2080,4 +2092,58 @@ export async function listSellerCustomers(sellerId: number, query: CustomerListQ
   }).sort((a, b) => a.name.localeCompare(b.name, "es"));
   const window = pageWindow(matches.length, query.page, query.pageSize);
   return { items: matches.slice(window.offset, window.offset + window.pageSize), total: window.total, page: window.page, pageSize: window.pageSize, pageCount: window.pageCount };
+}
+
+// Descuentos por producto
+/** Reemplaza price por el precio vigente y conserva el anterior en originalPrice. */
+async function withDiscounts<T extends { price: number }>(rows: T[], productId: (row: T) => number) {
+  type Priced = T & { originalPrice?: number; discountEndsAt?: Date };
+  const db = await getDb();
+  if (!db || rows.length === 0) return rows as Priced[];
+  const found = await db.select().from(productDiscounts)
+    .where(and(inArray(productDiscounts.productId, rows.map(productId)), eq(productDiscounts.isPaused, 0)));
+  const now = Date.now();
+  const active = new Map(found.filter(d => d.startsAt.getTime() <= now && d.endsAt.getTime() > now).map(d => [d.productId, d]));
+  return rows.map((row): Priced => {
+    const discount = active.get(productId(row));
+    if (!discount) return row;
+    const price = discountedPrice(row.price, discount.type, discount.value);
+    return price === row.price ? row : { ...row, price, originalPrice: row.price, discountEndsAt: discount.endsAt };
+  });
+}
+
+export async function getSellerDiscounts(sellerId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({ ...getTableColumns(productDiscounts), productName: products.name, price: products.price })
+    .from(productDiscounts).innerJoin(products, eq(products.id, productDiscounts.productId))
+    .where(eq(productDiscounts.sellerId, sellerId)).orderBy(desc(productDiscounts.id));
+}
+
+export async function createProductDiscount(sellerId: number, input: { productId: number; type: DiscountType; value: number; startsAt: Date; endsAt: Date }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  if (input.endsAt <= input.startsAt || input.endsAt.getTime() <= Date.now()) throw new Error("La fecha final debe ser futura y posterior al inicio");
+  await db.transaction(async tx => {
+    // El bloqueo del producto evita dos promociones superpuestas creadas a la vez.
+    const [product] = await tx.select().from(products).where(and(eq(products.id, input.productId), eq(products.sellerId, sellerId))).for("update");
+    if (!product) throw new Error("Producto no encontrado en tu tienda");
+    if (input.type === "percent" && input.value > 90) throw new Error("El porcentaje máximo es 90");
+    if (discountedPrice(product.price, input.type, input.value) >= product.price) throw new Error("El descuento debe dejar un precio mayor que cero y menor que el actual");
+    const others = await tx.select().from(productDiscounts).where(eq(productDiscounts.productId, input.productId)).for("update");
+    if (others.some(other => other.startsAt < input.endsAt && other.endsAt > input.startsAt)) throw new Error("Ese producto ya tiene un descuento en esas fechas");
+    await tx.insert(productDiscounts).values({ ...input, sellerId });
+  });
+}
+
+export async function setProductDiscountPaused(sellerId: number, id: number, paused: boolean) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(productDiscounts).set({ isPaused: paused ? 1 : 0 }).where(and(eq(productDiscounts.id, id), eq(productDiscounts.sellerId, sellerId)));
+}
+
+export async function deleteProductDiscount(sellerId: number, id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(productDiscounts).where(and(eq(productDiscounts.id, id), eq(productDiscounts.sellerId, sellerId)));
 }

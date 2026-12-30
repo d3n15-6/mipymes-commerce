@@ -4,6 +4,10 @@ import { Card, CardContent } from "@/components/ui/card";
 
 export const formatGs = (value: number) => `₲ ${value.toLocaleString("es-PY")}`;
 
+export function OldPrice({ value }: { value?: number }) {
+  return value ? <s className="text-sm font-normal text-slate-500">{formatGs(value)}</s> : null;
+}
+
 export function ProductImage({ url, name, className }: { url?: string | null; name: string; className: string }) {
   return (
     <div className={`bg-slate-100 flex items-center justify-center overflow-hidden ${className}`}>
@@ -12,7 +16,7 @@ export function ProductImage({ url, name, className }: { url?: string | null; na
   );
 }
 
-export default function ProductCard({ product }: { product: { id: number; name: string; price: number; imageUrl: string | null; sellerName: string } }) {
+export default function ProductCard({ product }: { product: { id: number; name: string; price: number; originalPrice?: number; imageUrl: string | null; sellerName: string } }) {
   return (
     <Link href={`/product/${product.id}`}>
       <a className="block h-full">
@@ -21,7 +25,7 @@ export default function ProductCard({ product }: { product: { id: number; name: 
           <CardContent className="p-4">
             <h3 className="font-semibold line-clamp-2">{product.name}</h3>
             <p className="text-sm text-slate-600">{product.sellerName}</p>
-            <p className="text-xl font-bold text-blue-600 mt-2">{formatGs(product.price)}</p>
+            <p className="text-xl font-bold text-blue-600 mt-2">{formatGs(product.price)} <OldPrice value={product.originalPrice} /></p>
           </CardContent>
         </Card>
       </a>

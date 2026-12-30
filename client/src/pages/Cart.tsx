@@ -6,7 +6,7 @@ import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { formatGs, ProductImage } from "@/components/ProductCard";
+import { formatGs, ProductImage, OldPrice } from "@/components/ProductCard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -39,7 +39,7 @@ export default function Cart() {
                     <ProductImage url={item.imageUrl} name={item.name} className="h-20 w-20 rounded-lg" />
                     <div className="flex-1 min-w-40">
                       <Link href={`/product/${item.productId}`}><a className="font-semibold">{item.name}</a></Link>
-                      <p className="text-blue-600 font-bold">{formatGs(item.price)}</p>
+                      <p className="text-blue-600 font-bold">{formatGs(item.price)} <OldPrice value={item.originalPrice} /></p>
                     </div>
                     <div className="flex items-center gap-2">
                       <Button variant="outline" size="icon" aria-label="Restar" disabled={busy || item.quantity <= 1} onClick={() => update.mutate({ cartItemId: item.id, quantity: item.quantity - 1 })}><Minus className="h-4 w-4" /></Button>
