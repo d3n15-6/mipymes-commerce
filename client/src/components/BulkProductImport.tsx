@@ -16,7 +16,7 @@ export default function BulkProductImport() {
   const [fileName, setFileName] = useState("");
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<Array<{ rowNumber: number; message: string }>>([]);
-  const importProducts = trpc.products.bulkImport.useMutation({ onSuccess: result => { void utils.products.getMine.invalidate(); setMessage(`Importación terminada: ${result.created} creados, ${result.updated} actualizados y ${result.errors.length} con error.`); setErrors(result.errors); } });
+  const importProducts = trpc.products.bulkImport.useMutation({ onSuccess: result => { void utils.products.listMine.invalidate(); void utils.products.mineSummary.invalidate(); void utils.inventory.overview.invalidate(); void utils.inventory.summary.invalidate(); setMessage(`Importación terminada: ${result.created} creados, ${result.updated} actualizados y ${result.errors.length} con error.`); setErrors(result.errors); } });
   const handleFile = async (file?: File) => {
     if (!file) return;
     setFileName(file.name); setMessage(""); setErrors([]);

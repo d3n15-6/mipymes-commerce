@@ -9,14 +9,17 @@ import { Input } from "@/components/ui/input";
 type SellerOrder = { id: number; status: string | null; deliveryAddress?: string | null };
 const eligible = (status: string | null) => status === "confirmed" || status === "preparing";
 
-export default function DeliveryManagement({ orders }: { orders: SellerOrder[] }) {
+export default function DeliveryManagement() {
   const utils = trpc.useUtils();
+  // Todos los pedidos de la tienda: la asignación no depende de la página ni de los filtros de "Pedidos".
+  const ordersQuery = trpc.orders.getBySeller.useQuery();
+  const orders = (ordersQuery.data ?? []) as SellerOrder[];
   const driversQuery = trpc.delivery.drivers.useQuery();
   const carriersQuery = trpc.delivery.carriers.useQuery();
   const assignmentsQuery = trpc.delivery.assignments.useQuery();
   const registerDriver = trpc.delivery.registerDriver.useMutation({ onSuccess: () => utils.delivery.drivers.invalidate(), onError: error => toast.error(error.message) });
   const removeDriver = trpc.delivery.removeDriver.useMutation({ onSuccess: () => { toast.success("Repartidor dado de baja"); utils.delivery.drivers.invalidate(); }, onError: error => toast.error(error.message) });
-  const assignDelivery = trpc.delivery.assign.useMutation({ onSuccess: () => { utils.delivery.assignments.invalidate(); utils.orders.getBySeller.invalidate(); } });
+  const assignDelivery = trpc.delivery.assign.useMutation({ onSuccess: () => { utils.delivery.assignments.invalidate(); utils.orders.getBySeller.invalidate(); utils.orders.listBySeller.invalidate(); } });
   const [driverForm, setDriverForm] = useState({ email: "", name: "", phone: "", vehicleType: "motocicleta", vehiclePlate: "", coverageDepartments: "Central, Asunción" });
   const [orderId, setOrderId] = useState<number | "">("");
   const [deliveryType, setDeliveryType] = useState<"local_driver" | "carrier">("local_driver");
