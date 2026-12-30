@@ -535,3 +535,20 @@ Las siguientes fases continuarán con pagos, tareas, empleados, permisos y audit
 - [x] Publicar `superadministrador` y abrir el [PR #20 hacia main](https://github.com/d3n15-6/mipymes-commerce/pull/20); está abierto y GitHub informa estado `CLEAN`.
 - [ ] La suite completa reportó 3 fallos: la matriz de permisos de analista devolvió cero módulos; falta `PAYMENT_ENCRYPTION_KEY`/`JWT_SECRET` para una prueba de cifrado; y `server/store.test.ts` espera un vendedor demo `sellerId = 1` que no existe en la base compartida. Los dos últimos son dependencias del entorno/datos; la función de matriz no fue modificada por esta rama.
 - [ ] Verificar visualmente el sidebar en navegador.
+
+
+## Fase futura: Plataforma de extensiones y plugins estilo Shopify
+
+Esta fase queda planificada y no está implementada. La base actual está preparada para funcionalidades de comercio y módulos internos, con vendedores, tiendas, productos, pedidos, pagos, delivery, permisos, eventos y notificaciones. Aún falta construir la capa de aplicaciones instalables por terceros.
+
+- [ ] Definir una entidad independiente `stores` y membresías de tienda para desacoplar la instalación de extensiones de una cuenta individual.
+- [ ] Diseñar el aislamiento multi-tenant de cada instalación, sus configuraciones y sus credenciales.
+- [ ] Diseñar las entidades `extensions`, `extensionInstallations`, `extensionScopes`, `extensionSettings`, `extensionApiKeys`, `extensionWebhooks`, `extensionWebhookDeliveries`, `extensionEvents` y `extensionVersions`.
+- [ ] Diseñar una API pública versionada para catálogo, inventario, tiendas, pedidos y eventos.
+- [ ] Implementar OAuth por aplicación, scopes de lectura/escritura, rotación de claves y revocación.
+- [ ] Implementar eventos y webhooks para productos, pedidos, pagos y despacho.
+- [ ] Crear primero plugins internos para pagos, delivery, CRM, WhatsApp, analítica, marketing, importación y widgets.
+- [ ] Crear interfaz de instalación, configuración, permisos, activación, desactivación y desinstalación por tienda.
+- [ ] Añadir auditoría, límites de uso, reintentos, firmas de webhook y aislamiento de fallos.
+- [ ] Definir revisión, publicación, versionado y actualización antes de habilitar un catálogo público de extensiones.
+- [ ] Preparar diseño SQL, pruebas de aislamiento y reversión antes de cualquier migración; no se modificó la base activa en esta planificación.
