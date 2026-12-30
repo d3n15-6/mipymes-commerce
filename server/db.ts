@@ -1,4 +1,5 @@
-import { eq, and, gte, inArray, or, sql, getTableColumns } from "drizzle-orm";
+import { eq, and, gte, inArray, or, sql, getTableColumns, asc, desc, type AnyColumn } from "drizzle-orm";
+import { likeValue, pageWindow, type Paged } from "./pagination";
 import { drizzle } from "drizzle-orm/mysql2";
 import { InsertUser, users, buyerProfiles, InsertBuyerProfile, sellerProfiles, InsertSellerProfile, analyticsEvents, adminActions, products, InsertProduct, categories, InsertCategory, catalogProducts, InsertCatalogProduct, sellerCustomers, InsertSellerCustomer, productReviews, InsertProductReview, wishlists, InsertWishlist, storeFollows, cartItems, InsertCartItem, paymentGatewayConfigs, InsertPaymentGatewayConfig, orders, InsertOrder, orderItems, InsertOrderItem, orderStatusHistory, inventoryMovements, inventoryReservations, notifications, InsertNotification, sellerStoreSettings, SellerStoreSettings, adminModulePermissions, storeAdminPermissions, deliveryDrivers, InsertDeliveryDriver, shippingCarriers, InsertShippingCarrier, deliveryAssignments } from "../drizzle/schema";
 import { ENV } from './_core/env';
@@ -1942,4 +1943,141 @@ export async function registerOrderPayment(input: {
     const [updated] = await tx.select().from(orders).where(eq(orders.id, input.orderId)).limit(1);
     return { changed: true, order: updated };
   });
+}
+
+
+// ---------------------------------------------------------------------------
+// Listados paginados del panel del vendedor
+// ---------------------------------------------------------------------------
+
+type Paging = { page: number; pageSize: number };
+// La base usa una colación binaria: se compara en minúsculas para no distinguir mayúsculas.
+const containsText = (column: AnyColumn, text: string) => sql`lower(${column}) like ${likeValue(text.toLowerCase())}`;
+const total = (rows: { count: unknown }[]) => Number(rows[0]?.count ?? 0);
+
+export type ProductListQuery = Paging & {
+  search?: string;
+  status?: "all" | "active" | "inactive" | "low-stock";
+  categoryId?: number;
+  sort?: "recent" | "name" | "price-low" | "price-high" | "stock-low";
+};
+
+export async function listSellerProducts(sellerId: number, query: ProductListQuery): Promise<Paged<typeof products.$inferSelect>> {
+  const db = await getDb();
+  if (!db) return { items: [], total: 0, page: 1, pageSize: query.pageSize, pageCount: 1 };
+  const conditions = [eq(products.sellerId, sellerId)];
+  const search = query.search?.trim();
+  if (search) conditions.push(or(containsText(products.name, search), containsText(products.sku, search))!);
+  if (query.status === "active") conditions.push(eq(products.isActive, 1));
+  if (query.status === "inactive") conditions.push(eq(products.isActive, 0));
+  if (query.status === "low-stock") conditions.push(sql`coalesce(${products.stock}, 0) <= 5`);
+  if (query.categoryId) conditions.push(eq(products.categoryId, query.categoryId));
+  const where = and(...conditions);
+  const count = await db.select({ count: sql<number>`count(*)` }).from(products).where(where);
+  const window = pageWindow(total(count), query.page, query.pageSize);
+  const stock = sql`coalesce(${products.stock}, 0)`;
+  const order = query.sort === "name" ? [asc(products.name), desc(products.id)]
+    : query.sort === "price-low" ? [asc(products.price), desc(products.id)]
+    : query.sort === "price-high" ? [desc(products.price), desc(products.id)]
+    : query.sort === "stock-low" ? [asc(stock), desc(products.id)]
+    : [desc(products.id)];
+  const items = await db.select().from(products).where(where).orderBy(...order).limit(window.pageSize).offset(window.offset);
+  return { items, total: window.total, page: window.page, pageSize: window.pageSize, pageCount: window.pageCount };
+}
+
+/** Cifras de las tarjetas del panel: no dependen de la página ni de los filtros. */
+export async function getSellerProductsSummary(sellerId: number) {
+  const db = await getDb();
+  if (!db) return { total: 0, active: 0, lowStock: 0 };
+  const [row] = await db.select({
+    total: sql<number>`count(*)`,
+    active: sql<number>`coalesce(sum(case when ${products.isActive} = 1 then 1 else 0 end), 0)`,
+    lowStock: sql<number>`coalesce(sum(case when ${products.isActive} = 1 and coalesce(${products.stock}, 0) <= 5 then 1 else 0 end), 0)`,
+  }).from(products).where(eq(products.sellerId, sellerId));
+  return { total: Number(row?.total ?? 0), active: Number(row?.active ?? 0), lowStock: Number(row?.lowStock ?? 0) };
+}
+
+export type OrderListQuery = { search?: string; status?: string };
+
+function sellerOrderFilter(sellerId: number, query: OrderListQuery) {
+  const conditions = [eq(orders.sellerId, sellerId)];
+  if (query.status && query.status !== "all") conditions.push(eq(orders.status, query.status));
+  const search = query.search?.trim();
+  if (search) {
+    conditions.push(or(sql`CAST(${orders.id} AS CHAR) LIKE ${likeValue(search)}`, containsText(orders.paymentMethod, search), containsText(orders.deliveryAddress, search))!);
+  }
+  return and(...conditions);
+}
+
+export async function listSellerOrders(sellerId: number, query: OrderListQuery & Paging): Promise<Paged<typeof orders.$inferSelect>> {
+  const db = await getDb();
+  if (!db) return { items: [], total: 0, page: 1, pageSize: query.pageSize, pageCount: 1 };
+  const where = sellerOrderFilter(sellerId, query);
+  const count = await db.select({ count: sql<number>`count(*)` }).from(orders).where(where);
+  const window = pageWindow(total(count), query.page, query.pageSize);
+  const items = await db.select().from(orders).where(where).orderBy(desc(orders.createdAt), desc(orders.id)).limit(window.pageSize).offset(window.offset);
+  return { items, total: window.total, page: window.page, pageSize: window.pageSize, pageCount: window.pageCount };
+}
+
+/** Para exportar a CSV todo lo que coincide con el filtro (con un tope para no saturar el servidor). */
+export async function exportSellerOrders(sellerId: number, query: OrderListQuery) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(orders).where(sellerOrderFilter(sellerId, query)).orderBy(desc(orders.createdAt), desc(orders.id)).limit(5000);
+}
+
+const inventoryColumns = () => ({
+  id: products.id, name: products.name, sku: products.sku, stock: products.stock,
+  lowStockThreshold: products.lowStockThreshold, isActive: products.isActive,
+  reserved: sql<number>`coalesce((select sum(ir.quantity) from inventoryReservations ir where ir.productId = ${sql.raw("products.id")} and ir.status = 'active'), 0)`.mapWith(Number),
+});
+
+export async function listSellerInventory(sellerId: number, query: Paging & { search?: string }) {
+  const db = await getDb();
+  if (!db) return { items: [], total: 0, page: 1, pageSize: query.pageSize, pageCount: 1 };
+  const conditions = [eq(products.sellerId, sellerId)];
+  const search = query.search?.trim();
+  if (search) conditions.push(or(containsText(products.name, search), containsText(products.sku, search))!);
+  const where = and(...conditions);
+  const count = await db.select({ count: sql<number>`count(*)` }).from(products).where(where);
+  const window = pageWindow(total(count), query.page, query.pageSize);
+  const items = await db.select(inventoryColumns()).from(products).where(where)
+    .orderBy(sql`${products.stock} asc, ${products.name} asc`).limit(window.pageSize).offset(window.offset);
+  return { items, total: window.total, page: window.page, pageSize: window.pageSize, pageCount: window.pageCount };
+}
+
+export async function getSellerInventorySummary(sellerId: number) {
+  const db = await getDb();
+  if (!db) return { skus: 0, lowStock: 0, activeReservations: 0 };
+  const [stock] = await db.select({
+    skus: sql<number>`count(*)`,
+    lowStock: sql<number>`coalesce(sum(case when coalesce(${products.stock}, 0) <= coalesce(${products.lowStockThreshold}, 5) then 1 else 0 end), 0)`,
+  }).from(products).where(eq(products.sellerId, sellerId));
+  const reserved = await db.execute(sql`SELECT COUNT(*) AS count FROM inventoryReservations ir INNER JOIN products p ON p.id = ir.productId WHERE p.sellerId = ${sellerId} AND ir.status = 'active'`);
+  return { skus: Number(stock?.skus ?? 0), lowStock: Number(stock?.lowStock ?? 0), activeReservations: Number(sqlRows(reserved)[0]?.count ?? 0) };
+}
+
+/** Reservas activas, la más reciente primero. */
+export async function listSellerActiveReservations(sellerId: number, query: Paging) {
+  const db = await getDb();
+  if (!db) return { items: [], total: 0, page: 1, pageSize: query.pageSize, pageCount: 1 };
+  const counted = await db.execute(sql`SELECT COUNT(*) AS count FROM inventoryReservations ir INNER JOIN products p ON p.id = ir.productId WHERE p.sellerId = ${sellerId} AND ir.status = 'active'`);
+  const window = pageWindow(Number(sqlRows(counted)[0]?.count ?? 0), query.page, query.pageSize);
+  const rows = await db.execute(sql`SELECT ir.id, ir.orderId, ir.productId, p.name AS productName, ir.quantity, ir.status, ir.createdAt FROM inventoryReservations ir INNER JOIN products p ON p.id = ir.productId WHERE p.sellerId = ${sellerId} AND ir.status = 'active' ORDER BY ir.id DESC LIMIT ${window.pageSize} OFFSET ${window.offset}`);
+  return { items: sqlRows(rows) as { id: number; orderId: number; productId: number; productName: string; quantity: number; status: string }[], total: window.total, page: window.page, pageSize: window.pageSize, pageCount: window.pageCount };
+}
+
+export type CustomerListQuery = Paging & { search?: string; filter?: "all" | "orders" | "manual" };
+
+/** Clientes de la tienda (pedidos + contactos propios), filtrados y paginados. */
+export async function listSellerCustomers(sellerId: number, query: CustomerListQuery) {
+  const all = await getSellerCustomers(sellerId);
+  const needle = query.search?.trim().toLowerCase() ?? "";
+  const matches = all.filter(customer => {
+    const text = `${customer.name} ${customer.email ?? ""} ${customer.phone ?? ""} ${customer.city ?? ""}`.toLowerCase();
+    const filter = query.filter ?? "all";
+    return text.includes(needle) && (filter === "all" || (filter === "orders" ? customer.source === "order" : customer.source !== "order"));
+  }).sort((a, b) => a.name.localeCompare(b.name, "es"));
+  const window = pageWindow(matches.length, query.page, query.pageSize);
+  return { items: matches.slice(window.offset, window.offset + window.pageSize), total: window.total, page: window.page, pageSize: window.pageSize, pageCount: window.pageCount };
 }
