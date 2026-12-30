@@ -535,3 +535,9 @@ Las siguientes fases continuarán con pagos, tareas, empleados, permisos y audit
 - [x] Publicar `superadministrador` y abrir el [PR #20 hacia main](https://github.com/d3n15-6/mipymes-commerce/pull/20); está abierto y GitHub informa estado `CLEAN`.
 - [ ] La suite completa reportó 3 fallos: la matriz de permisos de analista devolvió cero módulos; falta `PAYMENT_ENCRYPTION_KEY`/`JWT_SECRET` para una prueba de cifrado; y `server/store.test.ts` espera un vendedor demo `sellerId = 1` que no existe en la base compartida. Los dos últimos son dependencias del entorno/datos; la función de matriz no fue modificada por esta rama.
 - [ ] Verificar visualmente el sidebar en navegador.
+
+## Descuentos por producto (30/12/2026)
+
+- [x] Pestaña "Descuentos" y precio promocional calculado en el servidor.
+- [ ] Aplicar la migración `drizzle/0019_old_wallop.sql` antes de publicar.
+- [ ] Probar en el navegador con una base de prueba.

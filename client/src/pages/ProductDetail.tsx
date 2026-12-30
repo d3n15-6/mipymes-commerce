@@ -6,7 +6,7 @@ import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { formatGs, ProductImage } from "@/components/ProductCard";
+import { formatGs, ProductImage, OldPrice } from "@/components/ProductCard";
 import { Button } from "@/components/ui/button";
 
 export default function ProductDetail() {
@@ -51,7 +51,7 @@ export default function ProductDetail() {
                 {(categoryName || product.sku) && <p className="text-sm text-slate-500">{[categoryName, product.sku && `SKU: ${product.sku}`].filter(Boolean).join(" · ")}</p>}
                 <h1 className="text-3xl font-bold">{product.name}</h1>
                 <Link href={`/seller/${product.sellerId}`}><a className="text-blue-600 hover:underline">{product.sellerName}</a></Link>
-                <p className="text-4xl font-bold text-blue-600">{formatGs(product.price)}</p>
+                <p className="text-4xl font-bold text-blue-600">{formatGs(product.price)} <OldPrice value={product.originalPrice} /></p>
                 <p className="text-slate-600">{stock > 0 ? `${stock} unidades disponibles` : "Sin stock"}</p>
                 {product.description && <p className="whitespace-pre-line">{product.description}</p>}
                 {user?.role === "admin" ? <p className="text-slate-500">La cuenta administradora no puede comprar.</p> : (

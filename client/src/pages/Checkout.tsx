@@ -108,7 +108,7 @@ export default function Checkout() {
         attemptKey: attemptKey.current,
         deliveryAddress: `${form.address.trim()}, ${form.city.trim()}`,
         phone: form.phone.trim(),
-        payments: groups.map(group => ({ sellerId: group.sellerId, method: selectedFor(group.sellerId) as PaymentMethod })),
+        payments: groups.map(group => ({ sellerId: group.sellerId, method: selectedFor(group.sellerId) as PaymentMethod, expectedSubtotal: group.subtotal })),
         notes: form.notes.trim() || undefined,
         cashTendered: groups.filter(group => selectedFor(group.sellerId) === "efectivo" && Number(cash[group.sellerId]) > 0).map(group => ({ sellerId: group.sellerId, amount: Math.round(Number(cash[group.sellerId])) })),
       });
@@ -120,6 +120,7 @@ export default function Checkout() {
         navigate("/orders");
       }
     } catch (error) {
+      await utils.orders.checkoutPreview.invalidate();
       toast.error(error instanceof Error ? error.message : "No se pudo completar el pedido");
     }
   };

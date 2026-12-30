@@ -1,4 +1,4 @@
-import { index, int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
+import { index, int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar, datetime } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -383,6 +383,19 @@ export type InsertDeliveryAssignment = typeof deliveryAssignments.$inferInsert;
 /**
  * Order items table to track individual products in an order.
  */
+/** Descuento de una tienda sobre un producto. El estado se deduce de las fechas (UTC) y de isPaused. */
+export const productDiscounts = mysqlTable("productDiscounts", {
+  id: int("id").autoincrement().primaryKey(),
+  sellerId: int("sellerId").notNull(),
+  productId: int("productId").notNull(),
+  type: mysqlEnum("type", ["percent", "fixed"]).notNull(),
+  value: int("value").notNull(),
+  startsAt: datetime("startsAt").notNull(),
+  endsAt: datetime("endsAt").notNull(),
+  isPaused: int("isPaused").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
 export const orderItems = mysqlTable("orderItems", {
   id: int("id").autoincrement().primaryKey(),
   orderId: int("orderId").notNull(),
