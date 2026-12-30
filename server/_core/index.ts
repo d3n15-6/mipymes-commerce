@@ -42,6 +42,9 @@ async function startServer() {
   // 5 MB bastan para las importaciones (CSV de productos o clientes); 50 MB permitían saturar el servidor.
   app.use(express.json({ limit: "5mb" }));
   app.use(express.urlencoded({ limit: "5mb", extended: true }));
+  app.get("/healthz", (_req, res) => {
+    res.status(200).json({ ok: true });
+  });
   registerStorageProxy(app);
   registerOAuthRoutes(app);
   // tRPC API
