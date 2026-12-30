@@ -1,4 +1,3 @@
-import { encryptLegacyGatewayKeys } from "../db";
 import { rateLimit, securityHeaders } from "./rateLimit";
 import "dotenv/config";
 import express from "express";
@@ -69,10 +68,13 @@ async function startServer() {
 
   server.listen(port, () => {
     console.log(`Server running on http://localhost:${port}/`);
-    // Cifra las claves de pasarela que hubieran quedado en texto plano (no hace nada si ya están cifradas).
-    encryptLegacyGatewayKeys()
-      .then(count => { if (count > 0) console.log(`[Seguridad] ${count} clave(s) de pasarela cifradas`); })
-      .catch(error => console.error("[Seguridad] No se pudieron cifrar las claves de pasarela:", error));
+    // Do not mutate the owner's existing database during startup. Run the
+    // explicit maintenance function only after reviewing and approving its SQL.
+    if (process.env.AUTO_ENCRYPT_LEGACY_PAYMENT_KEYS === "true") {
+      import("../db").then(({ encryptLegacyGatewayKeys }) => encryptLegacyGatewayKeys())
+        .then(count => { if (count > 0) console.log(`[Seguridad] ${count} clave(s) de pasarela cifradas`); })
+        .catch(error => console.error("[Seguridad] No se pudieron cifrar las claves de pasarela:", error));
+    }
   });
 }
 
