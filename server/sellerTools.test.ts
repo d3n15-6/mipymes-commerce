@@ -35,8 +35,8 @@ describe.skipIf(!process.env.DATABASE_URL)("categorías propias y clientes del v
     await a.api.customers.create({ name: "María López", phone: "0981123456", city: "Ayolas" });
     expect(await a.api.customers.import({ rows: [{ name: "Juan Pérez", email: "juan@example.com" }, { name: "Ana Díaz" }] })).toEqual({ imported: 2 });
     await expect(a.api.customers.create({ name: "Mal correo", email: "no-es-correo" })).rejects.toThrow();
-    expect((await a.api.customers.list()).map(customer => customer.name).sort()).toEqual(["Ana Díaz", "Juan Pérez", "María López"]);
-    expect(await b.api.customers.list()).toHaveLength(0);
+    expect((await a.api.customers.list()).items.map(customer => customer.name).sort()).toEqual(["Ana Díaz", "Juan Pérez", "María López"]);
+    expect((await b.api.customers.list()).total).toBe(0);
     const buyer = await make("cf", "buyer");
     await expect(buyer.api.customers.list()).rejects.toThrow();
   });

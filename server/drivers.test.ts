@@ -19,7 +19,7 @@ describe.skipIf(!process.env.DATABASE_URL)("repartidores vinculados a una cuenta
     const product = (await db.getAllProductsBySeller(seller.user.id))[0];
     const buyer = await make("dv-b", "buyer");
     await buyer.api.cart.addItem({ productId: product.id });
-    const { created } = await buyer.api.orders.checkout({ attemptKey: `drv-${run}-0000000`, deliveryAddress: "Calle 1, Ayolas", phone: "0981123456", paymentMethod: "efectivo", cashTendered: [{ sellerId: seller.user.id, amount: 50000 }] });
+    const { created } = await buyer.api.orders.checkout({ attemptKey: `drv-${run}-0000000`, deliveryAddress: "Calle 1, Ayolas", phone: "0981123456", payments: [{ sellerId: seller.user.id, method: "efectivo" }], cashTendered: [{ sellerId: seller.user.id, amount: 50000 }] });
     const orderId = created[0].orderId;
 
     const email = `repartidor-${run}@example.com`;
