@@ -49,7 +49,7 @@ const featuredMipymes = [
 
 export default function Home() {
   const { data: allProducts = [] } = trpc.products.list.useQuery();
-  const featuredProducts = allProducts.slice(0, 4);
+  const featuredProducts = allProducts.filter(product => product.originalPrice !== undefined).slice(0, 4);
   return (
     <div className="min-h-screen bg-white">
       <Navbar />
@@ -204,11 +204,12 @@ export default function Home() {
       </section>
 
       {/* Featured Products */}
+      {featuredProducts.length > 0 && (
       <section className="py-16 px-4">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center justify-between mb-12">
             <h2 className="text-3xl font-bold">Productos en Oferta</h2>
-            <Link href="/catalog">
+            <Link href="/catalog?ofertas=1">
               <a className="text-blue-600 hover:text-blue-700 flex items-center gap-2">
                 Ver más <ArrowRight className="h-4 w-4" />
               </a>
@@ -219,6 +220,7 @@ export default function Home() {
           </div>
         </div>
       </section>
+      )}
 
       {/* CTA Section */}
       <section className="py-16 px-4 bg-blue-600 text-white">

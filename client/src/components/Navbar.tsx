@@ -118,7 +118,7 @@ export default function Navbar() {
         <nav aria-label="Categorías y accesos" className="mx-auto flex h-10 max-w-7xl items-center gap-1 overflow-x-auto px-4 text-sm">
           {categories.map(category => <Link key={category.id} href={`/catalog?category=${category.id}`} className={linkClass}>{category.name}</Link>)}
           <span className="mx-2 h-4 w-px shrink-0 bg-slate-300" />
-          <Link href="/catalog" className={linkClass}>Ofertas</Link>
+          <Link href="/catalog?ofertas=1" className={linkClass}>Ofertas</Link>
           <Link href="/sellers" className={linkClass}>Tiendas</Link>
           {canSell && <Link href="/register" className="whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm font-semibold text-blue-700 hover:underline">Vender ahora</Link>}
         </nav>
@@ -146,7 +146,7 @@ export default function Navbar() {
             </DrawerSection>
 
             <DrawerSection title="Marketplace">
-              <DrawerLink href="/catalog" onNavigate={() => setDrawer(false)}>Ofertas</DrawerLink>
+              <DrawerLink href="/catalog?ofertas=1" onNavigate={() => setDrawer(false)}>Ofertas</DrawerLink>
               <DrawerLink href="/sellers" onNavigate={() => setDrawer(false)}>Tiendas</DrawerLink>
               {canSell && <DrawerLink href="/register" onNavigate={() => setDrawer(false)} strong>Vender ahora</DrawerLink>}
               <DrawerLink href="/faq" onNavigate={() => setDrawer(false)}>Preguntas frecuentes</DrawerLink>
