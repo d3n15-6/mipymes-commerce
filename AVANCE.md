@@ -528,7 +528,7 @@ Las siguientes fases continuarán con pagos, tareas, empleados, permisos y audit
 ## Fase 27: Catálogo maestro global y navegación de superadministrador
 
 - [x] Añadir al dashboard administrativo el catálogo maestro global, con alta/edición manual, carga CSV/TSV, permisos y auditoría.
-- [x] Crear la tabla `catalogProducts` y la migración aditiva `drizzle/0018_narrow_shiva.sql`; la migración se generó, pero no se aplicó a una base de datos.
+- [x] Crear la tabla `catalogProducts` y la migración aditiva `drizzle/0018_narrow_shiva.sql`; la migración se aplicó manualmente y el historial de Drizzle quedó registrado hasta 0018.
 - [x] Organizar el dashboard con un sidebar agrupado y responsivo, estado activo por desplazamiento, modo compacto en escritorio, drawer móvil y acceso al perfil/acciones.
 - [x] Rebasar la rama sobre `main` actualizado (`8a64e2d`); no hubo conflictos de código ni colisión de migración (la `0018` sigue a la `0017` remota).
 - [x] Validar la integración: `pnpm check`, `pnpm build`, `git diff --check` y 3 pruebas focalizadas del catálogo pasaron.
@@ -539,7 +539,7 @@ Las siguientes fases continuarán con pagos, tareas, empleados, permisos y audit
 ## Descuentos por producto (30/12/2026)
 
 - [x] Pestaña "Descuentos" y precio promocional calculado en el servidor.
-- [ ] Aplicar la migración `drizzle/0019_old_wallop.sql` antes de publicar.
+- [x] Aplicar `drizzle/0019_old_wallop.sql` con drizzle-kit; se verificaron 20 registros y 29 tablas.
 - [ ] Probar en el navegador con una base de prueba.
 
 ## Fase futura: Plataforma de extensiones y plugins estilo Shopify
@@ -557,3 +557,20 @@ Esta fase queda planificada y no está implementada. La base actual está prepar
 - [ ] Añadir auditoría, límites de uso, reintentos, firmas de webhook y aislamiento de fallos.
 - [ ] Definir revisión, publicación, versionado y actualización antes de habilitar un catálogo público de extensiones.
 - [ ] Preparar diseño SQL, pruebas de aislamiento y reversión antes de cualquier migración; no se modificó la base activa en esta planificación.
+
+## Estado confirmado hasta Ofertas (31/12/2026)
+
+- [x] Registrar como fusionados en `main` los PR #21 (formas de pago por tienda), #22 (paginación del panel del vendedor y búsqueda sin distinguir mayúsculas), #23 y #25 (adaptaciones de Manus, Dockerfile y `/healthz`), #24 (descuentos por producto) y #26 (Ofertas muestra solo productos con descuento activo).
+- [x] Confirmar la publicación privada del commit `0e014039d2d22fb38d36c7e0fa46452ea502e9de`, cuyo contenido corresponde a GitHub `main` en `1fcd6f1`.
+- [x] Confirmar que la migración 0018 se aplicó manualmente, que el historial de Drizzle quedó registrado hasta 0018 y que 0019 se aplicó con drizzle-kit; se verificaron 20 registros y 29 tablas.
+
+### Pendientes confirmados
+
+- [ ] Probar en el navegador descuentos, Ofertas, pago por tienda, paginación y Delivery.
+- [ ] Corregir que las tarjetas de Categorías Destacadas envían el nombre mientras el catálogo espera el número.
+- [ ] Impedir SKU repetidos en la base de datos.
+- [ ] Revisar el tope de 5.000 registros en la exportación de pedidos y la paginación en memoria de Clientes.
+- [ ] Reponer en el checkout el aviso de pago contra entrega.
+- [ ] Guardar el precio anterior al descuento en los pedidos.
+- [ ] Revisar si quedan claves de pasarela sin cifrar.
+- [ ] Decidir cuándo hacer público el sitio.
