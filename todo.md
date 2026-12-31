@@ -294,6 +294,15 @@ El flujo de negocio conserva al marketplace fuera de la intermediación financie
 - [ ] Definir el flujo de baja, expiración de invitaciones, revocación de permisos y cierre de sesiones de empleados.
 - [ ] Evaluar la creación de pedidos por un administrador en nombre de un comprador únicamente como función futura auditada; no forma parte del flujo actual.
 
+### Ajuste de la fase 3: pago previo solo en transferencias (31/12/2026)
+
+Corrige la regla del commit `1b723cd`, que también bloqueaba los pedidos que se cobran al entregar.
+
+- [x] Exigir `paymentStatus = paid` para pasar de `confirmed` a `preparing` solo si `paymentMethod = transferencia`.
+- [x] Permitir preparar pedidos en efectivo y POS con el pago pendiente.
+- [x] Actualizar la prueba unitaria para transferencia, efectivo y POS.
+- [ ] Probar en el navegador un pedido en efectivo y otro por transferencia.
+
 ### Validación y pendiente conocido
 
 - [x] Validar typecheck, build y diff del centro de operaciones con revisión manual de pagos.
