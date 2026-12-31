@@ -541,3 +541,19 @@ Las siguientes fases continuarán con pagos, tareas, empleados, permisos y audit
 - [x] Pestaña "Descuentos" y precio promocional calculado en el servidor.
 - [ ] Aplicar la migración `drizzle/0019_old_wallop.sql` antes de publicar.
 - [ ] Probar en el navegador con una base de prueba.
+
+## Fase futura: Plataforma de extensiones y plugins estilo Shopify
+
+Esta fase queda planificada y no está implementada. La base actual está preparada para funcionalidades de comercio y módulos internos, con vendedores, tiendas, productos, pedidos, pagos, delivery, permisos, eventos y notificaciones. Aún falta construir la capa de aplicaciones instalables por terceros.
+
+- [ ] Definir una entidad independiente `stores` y membresías de tienda para desacoplar la instalación de extensiones de una cuenta individual.
+- [ ] Diseñar el aislamiento multi-tenant de cada instalación, sus configuraciones y sus credenciales.
+- [ ] Diseñar las entidades `extensions`, `extensionInstallations`, `extensionScopes`, `extensionSettings`, `extensionApiKeys`, `extensionWebhooks`, `extensionWebhookDeliveries`, `extensionEvents` y `extensionVersions`.
+- [ ] Diseñar una API pública versionada para catálogo, inventario, tiendas, pedidos y eventos.
+- [ ] Implementar OAuth por aplicación, scopes de lectura/escritura, rotación de claves y revocación.
+- [ ] Implementar eventos y webhooks para productos, pedidos, pagos y despacho.
+- [ ] Crear primero plugins internos para pagos, delivery, CRM, WhatsApp, analítica, marketing, importación y widgets.
+- [ ] Crear interfaz de instalación, configuración, permisos, activación, desactivación y desinstalación por tienda.
+- [ ] Añadir auditoría, límites de uso, reintentos, firmas de webhook y aislamiento de fallos.
+- [ ] Definir revisión, publicación, versionado y actualización antes de habilitar un catálogo público de extensiones.
+- [ ] Preparar diseño SQL, pruebas de aislamiento y reversión antes de cualquier migración; no se modificó la base activa en esta planificación.

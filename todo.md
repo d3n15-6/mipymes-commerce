@@ -363,3 +363,20 @@ Otros pendientes conocidos:
 - [x] Publicar la rama y abrir el PR #20 hacia `main`: https://github.com/d3n15-6/mipymes-commerce/pull/20
 - [x] Ejecutar 3 pruebas focalizadas del catálogo; pasaron. En la suite completa hubo 3 fallos de permisos/datos de entorno, detallados en `AVANCE.md`.
 - [ ] Verificar visualmente el sidebar en navegador; pendiente.
+
+
+## Fase futura: Plataforma de extensiones y plugins estilo Shopify
+
+Esta fase queda registrada como implementación futura. La base actual ya soporta tiendas, vendedores, productos, pedidos, pagos, delivery, permisos, eventos y notificaciones, pero todavía no existe una plataforma de aplicaciones de terceros.
+
+- [ ] Definir una entidad independiente `stores` y, si corresponde, `storeMembers`, para que las extensiones se instalen por tienda y no dependan directamente de una cuenta de usuario.
+- [ ] Diseñar el modelo multi-tenant para instalaciones de extensiones por tienda, configuración aislada y desinstalación segura.
+- [ ] Diseñar tablas para `extensions`, `extensionInstallations`, `extensionScopes`, `extensionSettings`, `extensionApiKeys`, `extensionWebhooks`, `extensionWebhookDeliveries`, `extensionEvents` y `extensionVersions`.
+- [ ] Crear una API pública versionada para productos, inventario, tiendas, pedidos y eventos, con autorización limitada al `sellerId`/tienda instalada.
+- [ ] Implementar OAuth por aplicación, scopes como `read_products` y `write_orders`, rotación de credenciales y revocación de acceso.
+- [ ] Implementar eventos y webhooks para `product.created`, `product.updated`, `order.created`, `order.paid`, `order.shipped` y otros eventos necesarios.
+- [ ] Crear un sistema inicial de plugins internos para pagos, delivery, CRM, WhatsApp, analítica, marketing, importación y widgets de tienda.
+- [ ] Crear pantallas de instalación, configuración, permisos, activación, desactivación y desinstalación por tienda.
+- [ ] Añadir auditoría, reintentos, límites de uso, validación de firmas y aislamiento de errores de cada extensión.
+- [ ] Definir el proceso de revisión, publicación y actualización de extensiones antes de abrir un catálogo para terceros.
+- [ ] Mostrar primero el diseño de tablas y SQL, pruebas de aislamiento y plan de reversión; no ejecutar migraciones ni modificar la base activa sin aprobación.
