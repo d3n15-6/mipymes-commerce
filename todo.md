@@ -337,7 +337,7 @@ Otros pendientes conocidos:
 ## Catálogo maestro global para superadministración
 
 - [x] Crear la rama `superadministrador` desde `main` para desarrollar esta fase.
-- [x] Añadir tabla independiente `catalogProducts`, sin precio ni stock por tienda, con migración aditiva `drizzle/0018_narrow_shiva.sql` (generada, no aplicada).
+- [x] Añadir tabla independiente `catalogProducts`, sin precio ni stock por tienda, con migración aditiva `drizzle/0018_narrow_shiva.sql` (aplicada manualmente; historial de Drizzle registrado hasta 0018).
 - [x] Integrar al panel superadministrador el alta/edición manual, búsqueda, activación/archivo lógico y carga CSV/TSV con plantilla y reporte de errores.
 - [x] Proteger las operaciones del catálogo maestro para superadministradores y registrar las acciones administrativas.
 - [x] Añadir cobertura de contrato y autorización para consulta, alta, edición, archivo y carga masiva.
@@ -380,3 +380,21 @@ Esta fase queda registrada como implementación futura. La base actual ya soport
 - [ ] Añadir auditoría, reintentos, límites de uso, validación de firmas y aislamiento de errores de cada extensión.
 - [ ] Definir el proceso de revisión, publicación y actualización de extensiones antes de abrir un catálogo para terceros.
 - [ ] Mostrar primero el diseño de tablas y SQL, pruebas de aislamiento y plan de reversión; no ejecutar migraciones ni modificar la base activa sin aprobación.
+
+
+## Estado confirmado hasta Ofertas (31/12/2026)
+
+- [x] Registrar como fusionados en `main` los PR #21 (formas de pago por tienda), #22 (paginación del panel del vendedor y búsqueda sin distinguir mayúsculas), #23 y #25 (adaptaciones de Manus, Dockerfile y `/healthz`), #24 (descuentos por producto) y #26 (Ofertas muestra solo productos con descuento activo).
+- [x] Confirmar la publicación privada del commit `0e014039d2d22fb38d36c7e0fa46452ea502e9de`, cuyo contenido corresponde a GitHub `main` en `1fcd6f1`.
+- [x] Confirmar que 0019 se aplicó con drizzle-kit después del registro de 0018; se verificaron 20 registros y 29 tablas.
+
+### Pendientes confirmados
+
+- [ ] Probar en el navegador descuentos, Ofertas, pago por tienda, paginación y Delivery.
+- [ ] Corregir que las tarjetas de Categorías Destacadas envían el nombre mientras el catálogo espera el número.
+- [ ] Impedir SKU repetidos en la base de datos.
+- [ ] Revisar el tope de 5.000 registros en la exportación de pedidos y la paginación en memoria de Clientes.
+- [ ] Reponer en el checkout el aviso de pago contra entrega.
+- [ ] Guardar el precio anterior al descuento en los pedidos.
+- [ ] Revisar si quedan claves de pasarela sin cifrar.
+- [ ] Decidir cuándo hacer público el sitio.
