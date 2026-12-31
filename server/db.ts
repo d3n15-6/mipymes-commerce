@@ -905,9 +905,9 @@ export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[
   refunded: [],
 };
 
-/** La tienda debe registrar el cobro antes de liberar un pedido para preparación. */
-export function assertPaymentAllowsPreparation(order: Pick<typeof orders.$inferSelect, "paymentStatus">) {
-  if (order.paymentStatus !== "paid") {
+/** Solo la transferencia se cobra por adelantado; efectivo y POS se cobran al entregar. */
+export function assertPaymentAllowsPreparation(order: Pick<typeof orders.$inferSelect, "paymentMethod" | "paymentStatus">) {
+  if (order.paymentMethod === "transferencia" && order.paymentStatus !== "paid") {
     throw new Error("Registra y confirma el pago antes de pasar el pedido a preparación");
   }
 }

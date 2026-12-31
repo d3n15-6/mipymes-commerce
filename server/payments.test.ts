@@ -13,8 +13,10 @@ describe("formas de pago", () => {
 
 describe("liberación operativa", () => {
   it("solo permite preparar cuando el pago está registrado", () => {
-    expect(() => db.assertPaymentAllowsPreparation({ paymentStatus: "pending" })).toThrow("Registra y confirma el pago");
-    expect(() => db.assertPaymentAllowsPreparation({ paymentStatus: "paid" })).not.toThrow();
+    expect(() => db.assertPaymentAllowsPreparation({ paymentMethod: "transferencia", paymentStatus: "pending" })).toThrow("Registra y confirma el pago");
+    expect(() => db.assertPaymentAllowsPreparation({ paymentMethod: "efectivo", paymentStatus: "pending" })).not.toThrow();
+    expect(() => db.assertPaymentAllowsPreparation({ paymentMethod: "pos", paymentStatus: "pending" })).not.toThrow();
+    expect(() => db.assertPaymentAllowsPreparation({ paymentMethod: "transferencia", paymentStatus: "paid" })).not.toThrow();
   });
 });
 

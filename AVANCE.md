@@ -519,6 +519,15 @@ Las siguientes fases continuarán con pagos, tareas, empleados, permisos y audit
 - [ ] Permitir revocar invitaciones, desactivar usuarios, expirar accesos y conservar la auditoría.
 - [ ] Mantener fuera de alcance la creación de pedidos por administradores hasta definir un flujo auditado en nombre del comprador.
 
+### Ajuste de la fase 3: pago previo solo en transferencias (31/12/2026)
+
+Corrige la regla del commit `1b723cd`, que también bloqueaba los pedidos que se cobran al entregar.
+
+- [x] Exigir `paymentStatus = paid` para pasar de `confirmed` a `preparing` solo si `paymentMethod = transferencia`.
+- [x] Permitir preparar pedidos en efectivo y POS con el pago pendiente.
+- [x] Actualizar la prueba unitaria para transferencia, efectivo y POS.
+- [ ] Probar en el navegador un pedido en efectivo y otro por transferencia.
+
 ### Validación de la actualización de operaciones
 
 - [x] Integrar la revisión manual de pagos en el detalle operativo mediante `PaymentCollection`.
