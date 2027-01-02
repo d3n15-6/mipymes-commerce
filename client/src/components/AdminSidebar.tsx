@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   LogOut,
   PackageSearch,
+  Receipt,
   Shield,
   ShieldCheck,
   Store,
@@ -28,7 +29,10 @@ import {
 } from "@/components/ui/sidebar";
 import { useLocation } from "wouter";
 
-type AdminSection = { id: string; label: string; icon: LucideIcon };
+type AdminSection = { id: string; label: string; icon: LucideIcon; href?: string };
+
+// Sección pedida desde otra pantalla: se muestra cuando el panel termina de cargar.
+let pendingSection: string | null = null;
 type AdminGroup = { label: string; sections: AdminSection[] };
 type AdminSidebarProps = {
   adminLevel: string;
@@ -45,7 +49,7 @@ const roleLabels: Record<string, string> = {
 export default function AdminSidebar({ adminLevel, user, onLogout }: AdminSidebarProps) {
   const [activeSection, setActiveSection] = useState("admin-overview");
   const { setOpenMobile } = useSidebar();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const groups = useMemo<AdminGroup[]>(() => [
     {
       label: "PLATAFORMA",
@@ -62,6 +66,7 @@ export default function AdminSidebar({ adminLevel, user, onLogout }: AdminSideba
         { id: "admin-access", label: "Administradores y permisos", icon: Users },
         { id: "admin-categories", label: "Categorías globales", icon: Tags },
         { id: "admin-catalog", label: "Catálogo maestro", icon: PackageSearch },
+        { id: "admin-payments", label: "Historial de Pagos", icon: Receipt, href: "/admin/payments" },
       ],
     }] : []),
   ], [adminLevel]);
@@ -81,6 +86,11 @@ export default function AdminSidebar({ adminLevel, user, onLogout }: AdminSideba
         if (target && !observed.has(target)) {
           observed.add(target);
           observer.observe(target);
+          if (id === pendingSection) {
+            pendingSection = null;
+            setActiveSection(id);
+            target.scrollIntoView({ block: "start" });
+          }
         }
       });
     };
@@ -98,6 +108,18 @@ export default function AdminSidebar({ adminLevel, user, onLogout }: AdminSideba
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
     setOpenMobile(false);
   };
+
+  const openSection = (section: AdminSection) => {
+    if (section.href) setLocation(section.href);
+    else if (document.getElementById(section.id)) return goToSection(section.id);
+    else {
+      pendingSection = section.id;
+      setLocation("/admin");
+    }
+    setOpenMobile(false);
+  };
+  const isCurrent = (section: AdminSection) =>
+    section.href ? location === section.href : location !== "/admin/payments" && activeSection === section.id;
 
   const goToMarketplace = () => {
     setLocation("/");
@@ -134,11 +156,11 @@ export default function AdminSidebar({ adminLevel, user, onLogout }: AdminSideba
             {group.sections.map(section => <SidebarMenuItem key={section.id}>
               <SidebarMenuButton
                 type="button"
-                isActive={activeSection === section.id}
+                isActive={isCurrent(section)}
                 tooltip={section.label}
-                onClick={() => goToSection(section.id)}
+                onClick={() => openSection(section)}
                 className="h-10 rounded-lg px-3 text-slate-600 data-[active=true]:bg-blue-50 data-[active=true]:text-blue-800 data-[active=true]:shadow-sm"
-                aria-current={activeSection === section.id ? "location" : undefined}
+                aria-current={isCurrent(section) ? "location" : undefined}
               >
                 <section.icon className="h-4 w-4" />
                 <span>{section.label}</span>

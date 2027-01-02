@@ -17,6 +17,7 @@ import PaymentSettings from "@/pages/PaymentSettings";
 import Checkout from "@/pages/Checkout";
 import OrderHistory from "@/pages/OrderHistory";
 import OrderDetail from "@/pages/OrderDetail";
+import AdminPaymentHistory from "@/pages/AdminPaymentHistory";
 import AdminDashboard from "@/pages/AdminDashboard";
 import Notifications from "@/pages/Notifications";
 import DriverPortal from "@/pages/DriverPortal";
@@ -53,6 +54,7 @@ function Router() {
       <Route path="/orders" component={OrderHistory} />
       <Route path="/notifications" component={Notifications} />
       <Route path="/admin" component={AdminDashboard} />
+      <Route path="/admin/payments" component={AdminPaymentHistory} />
       <Route path="/driver-portal" component={DriverPortal} />
       <Route path="/admin-dashboard" component={AdminDashboard} />
       <Route path="/privacy" component={Privacy} />
