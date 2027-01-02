@@ -398,3 +398,13 @@ Esta fase queda registrada como implementación futura. La base actual ya soport
 - [ ] Guardar el precio anterior al descuento en los pedidos.
 - [ ] Revisar si quedan claves de pasarela sin cifrar.
 - [ ] Decidir cuándo hacer público el sitio.
+
+## Respaldo de la base de datos y de las imágenes
+
+- [ ] Descargar fuera de Manus los respaldos existentes y guardarlos en un lugar privado.
+- [ ] Elegir el destino principal (almacenamiento privado en la nube) y cifrar las copias.
+- [ ] Mantener una segunda copia semanal en un disco externo o en la Mac.
+- [ ] Automatizar el respaldo diario cuando haya ventas reales, conservando varias fechas.
+- [ ] Probar la restauración en una base de prueba.
+- [ ] No subir respaldos ni credenciales a GitHub.
+- [ ] Permitir subir fotos de productos (hoy solo se guarda la URL) y respaldar también esos archivos.
