@@ -30,9 +30,6 @@ import {
 import { useLocation } from "wouter";
 
 type AdminSection = { id: string; label: string; icon: LucideIcon; href?: string };
-
-// Sección pedida desde otra pantalla: se muestra cuando el panel termina de cargar.
-let pendingSection: string | null = null;
 type AdminGroup = { label: string; sections: AdminSection[] };
 type AdminSidebarProps = {
   adminLevel: string;
@@ -66,7 +63,7 @@ export default function AdminSidebar({ adminLevel, user, onLogout }: AdminSideba
         { id: "admin-access", label: "Administradores y permisos", icon: Users },
         { id: "admin-categories", label: "Categorías globales", icon: Tags },
         { id: "admin-catalog", label: "Catálogo maestro", icon: PackageSearch },
-        { id: "admin-payments", label: "Historial de Pagos", icon: Receipt, href: "/admin/payments" },
+        { id: "admin-payments", label: "Suscripciones", icon: Receipt, href: "/admin/payments" },
       ],
     }] : []),
   ], [adminLevel]);
@@ -86,11 +83,7 @@ export default function AdminSidebar({ adminLevel, user, onLogout }: AdminSideba
         if (target && !observed.has(target)) {
           observed.add(target);
           observer.observe(target);
-          if (id === pendingSection) {
-            pendingSection = null;
-            setActiveSection(id);
-            target.scrollIntoView({ block: "start" });
-          }
+          if (window.location.hash === `#${id}`) target.scrollIntoView({ block: "start" });
         }
       });
     };
@@ -111,11 +104,8 @@ export default function AdminSidebar({ adminLevel, user, onLogout }: AdminSideba
 
   const openSection = (section: AdminSection) => {
     if (section.href) setLocation(section.href);
-    else if (document.getElementById(section.id)) return goToSection(section.id);
-    else {
-      pendingSection = section.id;
-      setLocation("/admin");
-    }
+    else if (location === "/admin/payments") window.location.assign(`/admin#${section.id}`);
+    else return goToSection(section.id);
     setOpenMobile(false);
   };
   const isCurrent = (section: AdminSection) =>

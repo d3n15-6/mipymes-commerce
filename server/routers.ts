@@ -3,12 +3,22 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, adminWithLevel, publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
+import { getSubscriptionOverview, registerSubscriptionPayment, reviewSubscriptionPayment } from "./subscriptions";
 import { pagingInput } from "./pagination";
 import { PAYMENT_METHODS } from "../shared/payments";
 import { getSellerDiscounts, createProductDiscount, setProductDiscountPaused, deleteProductDiscount, assertCategoryAvailable, getBuyerProfile, getSellerProfile, getPublicSellerStore, getPublicSellers, isStoreFollowed, followStore, unfollowStore, createBuyerProfile, createSellerProfile, updateBuyerProfile, updateSellerProfile, setUserRole, getCategories, getProductsBySeller, getAllProductsBySeller, getProductsByCategory, getProductById, createProduct, updateProduct, softDeleteProduct, getCartItems, addToCart, updateCartItem, removeFromCart, listSellerProducts, getSellerProductsSummary, listSellerOrders, exportSellerOrders, listSellerInventory, getSellerInventorySummary, listSellerActiveReservations, listSellerCustomers, getPaymentConfigView, removeDeliveryDriver, getDriverInvitations, acceptDriverInvitation, registerDriverCollection, getCheckoutPreview, checkoutCart, registerOrderPayment, getPublicProducts, getWishlistItems, addToWishlist, getPaymentConfig, createPaymentConfig, updatePaymentConfig, getSellerStoreSettings, saveSellerStoreSettings, getOrderById, getOrdersByBuyer, getOrdersBySeller, getSellerOrderDetails, getBuyerOrderDetails, getOrderStatusHistory, transitionOrderStatus, createSecureOrder, getSellerAnalytics, getAdminDashboard, getAdminDashboardForPeriod, getAdminModerationList, getAdminAlerts, getAdminPermissionMatrix, getAdminUsers, getGlobalCategoriesForAdmin, createGlobalCategory, updateGlobalCategory, deleteGlobalCategory, setAdminLevel, setAdminModulePermission, setStoreAdminPermission, setUserBlocked, setSellerBlocked, createAnalyticsEvent, getNotifications, getUnreadNotificationCount, markNotificationRead, markAllNotificationsRead, ADMIN_MODULES, ORDER_STATUSES, getDeliveryDriversBySeller, createDeliveryDriver, getShippingCarriers, createShippingCarrier, getDeliveryAssignmentsBySeller, assignDelivery, hasActiveDeliveryAssignment, getDeliveryAssignmentsByDriverUser, updateDriverAssignmentStatus, bulkImportProducts, getSellerInventory, adjustProductStock, getSellerInventoryReservations, getCategoriesForSeller, createSellerCategory, updateSellerCategory, getSellerCustomers, createSellerCustomer, importSellerCustomers, removeFromWishlist, getBuyerReviews, getBuyerReviewCandidates, createBuyerProductReview, getGlobalCatalogProducts, createGlobalCatalogProduct, updateGlobalCatalogProduct, setGlobalCatalogProductActive, importGlobalCatalogProducts } from "./db";
 
 
 export const appRouter = router({
+  subscriptions: router({
+    overview: adminWithLevel(["superadmin"]).query(() => getSubscriptionOverview()),
+    register: adminWithLevel(["superadmin"])
+      .input(z.object({ sellerId: z.number().int().positive(), plan: z.enum(["pro", "empresarial"]), method: z.string().trim().min(2).max(80), reference: z.string().trim().min(3).max(80) }))
+      .mutation(async ({ input }) => { await registerSubscriptionPayment(input); return { success: true }; }),
+    review: adminWithLevel(["superadmin"])
+      .input(z.object({ id: z.number().int().positive(), approve: z.boolean(), notes: z.string().trim().max(500).optional() }))
+      .mutation(async ({ ctx, input }) => { await reviewSubscriptionPayment(input.id, input.approve, input.notes, ctx.user.id); return { success: true }; }),
+  }),
   system: systemRouter,
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),

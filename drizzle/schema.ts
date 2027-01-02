@@ -501,3 +501,19 @@ export const storeAdminPermissions = mysqlTable("storeAdminPermissions", {
 
 export type StoreAdminPermission = typeof storeAdminPermissions.$inferSelect;
 export type InsertStoreAdminPermission = typeof storeAdminPermissions.$inferInsert;
+
+/** Cobros de suscripción que las tiendas pagan a la plataforma. */
+export const subscriptionPayments = mysqlTable("subscriptionPayments", {
+  id: int("id").autoincrement().primaryKey(),
+  sellerId: int("sellerId").notNull(),
+  plan: mysqlEnum("plan", ["pro", "empresarial"]).notNull(),
+  amount: int("amount").notNull(),
+  method: varchar("method", { length: 80 }).notNull(),
+  reference: varchar("reference", { length: 80 }).notNull().unique(),
+  status: mysqlEnum("status", ["pending", "approved", "rejected"]).default("pending").notNull(),
+  notes: text("notes"),
+  periodEnd: datetime("periodEnd"),
+  reviewedBy: int("reviewedBy"),
+  reviewedAt: datetime("reviewedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
